@@ -1358,7 +1358,18 @@ impl Builder {
 			.or_else(|| std::env::var("PARSEAPI_BASE_URL").ok())
 			.filter(|url| !url.is_empty())
 			.unwrap_or_else(|| DEFAULT_BASE_URL.to_string());
+		// Keep the SDK's bundled roots on systems without a local CA store.
+		let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+		let provider = rustls::crypto::CryptoProvider::get_default().cloned()
+			.unwrap_or_else(|| rustls::crypto::ring::default_provider().into());
+		let mut tls = rustls::ClientConfig::builder_with_provider(provider)
+			.with_safe_default_protocol_versions()
+			.map_err(|err| Error::Transport(Box::new(err)))?
+			.with_root_certificates(roots)
+			.with_no_client_auth();
+		tls.alpn_protocols = vec![b"http/1.1".to_vec()];
 		let http = reqwest::Client::builder()
+			.tls_backend_preconfigured(tls)
 			.redirect(reqwest::redirect::Policy::none())
 			.timeout(self.timeout.unwrap_or(DEFAULT_TIMEOUT))
 			.build()
