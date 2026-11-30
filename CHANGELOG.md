@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.0 — 2026-11-30
+
+- Carrier, Caller ID and Live status results now expose the national and international phone formats and available location fields returned by the API. These fields can be absent on earlier responses and are optional for existing callers.
+
 ## 2.6.2 — 2026-11-29
 
 - Updated the HTTP client and TLS dependencies. The default client uses bundled certificate roots.

@@ -763,6 +763,9 @@ pub struct Carrier {
 	pub kind: Option<String>,
 	/// Current carrier display name. None when the probe had no answer.
 	pub carrier: Option<String>,
+	pub national: Option<String>,
+	pub international: Option<String>,
+	pub timezone: Option<String>,
 	/// Carrier is a known burner number app. None when carrier is unknown.
 	pub burner: Option<bool>,
 	pub city: Option<String>,
@@ -777,6 +780,13 @@ pub struct Caller {
 	pub phone: Option<String>,
 	pub valid: bool,
 	pub country: Option<String>,
+	#[serde(rename = "type")]
+	pub kind: Option<String>,
+	pub national: Option<String>,
+	pub international: Option<String>,
+	pub state: Option<String>,
+	pub state_name: Option<String>,
+	pub timezone: Option<String>,
 	/// CNAM record verbatim (all-caps telco artifact). None when no record or outside NANP.
 	pub caller: Option<String>,
 }
@@ -788,6 +798,13 @@ pub struct Hlr {
 	pub phone: Option<String>,
 	pub valid: bool,
 	pub country: Option<String>,
+	#[serde(rename = "type")]
+	pub kind: Option<String>,
+	pub national: Option<String>,
+	pub international: Option<String>,
+	pub state: Option<String>,
+	pub state_name: Option<String>,
+	pub timezone: Option<String>,
 	/// Assigned to a subscriber at the last check.
 	pub live: Option<bool>,
 	/// Handset reachable at the last check. None means unconfirmed, never no.
