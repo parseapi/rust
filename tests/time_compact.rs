@@ -19,3 +19,29 @@ fn approved_compact_places_and_unresolved_choices_decode() {
   } else { assert!(decoded.location.is_none()); }
  }
 }
+
+#[test]
+fn both_clock_timestamp_names_decode_at_every_level() {
+    use parseapi::TimeZones;
+    for key in ["at", "datetime"] {
+        let input = r#"{
+          "stamp":"clock","to":[{"stamp":"target"}],
+          "next_dst":{"stamp":"next"},
+          "season":{"start":{"stamp":"change","before":{"stamp":"before"},"after":{"stamp":"after"}}},
+          "resolution":{"alternatives":[{"stamp":"alternative"}]}
+        }"#.replace("\"stamp\"", &format!("\"{key}\""));
+        let clock: Timezone = serde_json::from_str(&input).unwrap();
+        assert_eq!(clock.datetime.as_deref(), Some("clock"));
+        assert_eq!(clock.to.unwrap()[0].datetime, "target");
+        assert_eq!(clock.next_dst.unwrap().datetime, "next");
+        let transition = clock.season.unwrap().start.unwrap();
+        assert_eq!(transition.datetime.as_deref(), Some("change"));
+        assert_eq!(transition.before.unwrap().datetime.as_deref(), Some("before"));
+        assert_eq!(transition.after.unwrap().datetime.as_deref(), Some("after"));
+        let alternatives = clock.resolution.unwrap().alternatives.unwrap();
+        assert_eq!(alternatives[0].datetime.as_deref(), Some("alternative"));
+        let catalog: TimeZones = serde_json::from_value(serde_json::json!({key:"instant","zones":[]})).unwrap();
+        assert_eq!(catalog.datetime.as_deref(), Some("instant"));
+        assert!(catalog.zones.unwrap().is_empty());
+    }
+}

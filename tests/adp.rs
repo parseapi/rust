@@ -1,4 +1,14 @@
 use parseapi::*;
+
+#[test]
+fn emoji_variant_encodings_are_optional() {
+    let choices: Vec<EmojiVariant> = serde_json::from_str(r#"[{"emoji":"🤝🏻","tones":["light"],"unicode":"1F91D 1F3FB","hex":"1F91D-1F3FB"},{"emoji":"🫱🏻‍🫲🏿","tones":["light","dark"]}]"#).unwrap();
+    assert_eq!(choices[0].unicode.as_deref(), Some("1F91D 1F3FB"));
+    assert_eq!(choices[0].hex.as_deref(), Some("1F91D-1F3FB"));
+    assert_eq!(choices[1].unicode, None);
+    assert_eq!(choices[1].hex, None);
+}
+
 #[test] fn root_models_keep_core_and_decode_detail() {
 let plain: Country=serde_json::from_str(r#"{"country":"US","name":"United States","continent":"NA"}"#).unwrap();
 let rich: Country=serde_json::from_str(r#"{"country":"US","name":"United States","continent":"NA","iso3":"USA","population":0,"tax_rate":0,"plugs":[]}"#).unwrap();
@@ -73,6 +83,6 @@ assert_eq!(rich.current.pressure,Some(1012.5));
 fn nested_district_profiles_and_clock_targets_preserve_zero() {
  let listing: StateDistricts = serde_json::from_str(r#"{"state":"NC","country":"US","districts":[{"district":"37081","name":"Guilford","population":0}]}"#).unwrap();
  assert_eq!(listing.counties[0].population,Some(0));
- let clock: Time = serde_json::from_str(r#"{"timezone":"UTC","unix":0,"to":{"timezone":"UTC","unix":0,"offset_seconds":0},"offset_seconds":0,"next_dst":null}"#).unwrap();
- assert_eq!(clock.to.unwrap().offset_seconds,Some(0));
+ let clock: Time = serde_json::from_str(r#"{"timezone":"UTC","unix":0,"to":[{"timezone":"UTC","unix":0,"offset_seconds":0}],"offset_seconds":0,"next_dst":null}"#).unwrap();
+ assert_eq!(clock.to.unwrap()[0].offset_seconds,Some(0));
 }

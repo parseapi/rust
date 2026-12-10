@@ -20,14 +20,14 @@ fn current_and_frozen_network_contracts_decode() {
         else { assert!(result.cms.is_some() && result.frameworks.is_some()); }
     }
     let state: State = from_value(fixtures["state_current"].clone()).unwrap();
-    assert_eq!(state.timezones, ["America/Los_Angeles"]);
+    assert_eq!(state.timezones.unwrap(), ["America/Los_Angeles"]);
     let district: District = from_value(fixtures["district_current"].clone()).unwrap();
-    assert_eq!(district.timezones, ["America/New_York"]);
+    assert_eq!(district.timezones.unwrap(), ["America/New_York"]);
     for field in [Value::Null, serde_json::json!([])] {
         let mut body = fixtures["state_current"].clone();
-        body["timezones"] = field;
+        body["timezones"] = field.clone();
         let result: State = from_value(body).unwrap();
-        assert!(result.timezones.is_empty());
+        if field.is_null() { assert!(result.timezones.is_none()); } else { assert!(result.timezones.unwrap().is_empty()); }
     }
     let domain: Domain = from_value(fixtures["domain_unregistered"].clone()).unwrap();
     assert_eq!(domain.available, Some(true));

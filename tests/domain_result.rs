@@ -25,9 +25,9 @@ async fn domain_result_preserves_unknown_partial_and_one_request() {
 		let client = Client::builder().api_key("fixture").base_url(origin).retries(0).build().unwrap();
 		let result: DomainResult = client.domain_result("bücher.example", DomainOptions::default().deep(true)).await.unwrap();
 		let request = server.join().unwrap();
-		assert!(request.starts_with("GET /domain/b%C3%BCcher.example?deep=true HTTP/1.1\r\n"));
+		assert!(request.starts_with("GET /domain/b%C3%BCcher.example HTTP/1.1\r\n"));
 		let headers = request.to_lowercase();
-		assert!(headers.contains("x-api-version: 2.2.0\r\n") && headers.contains("x-api-key: fixture\r\n"));
+		assert!(headers.contains("x-api-version: 2.4.0\r\n") && headers.contains("x-api-key: fixture\r\n"));
 		if name == "unknown" || name == "unknown_deep" { assert!(result.available.is_none()); }
 		else { assert_eq!(result.available, body["available"].as_bool()); }
 		if name == "null_registration" { assert!(result.clone().registration.is_none()); }
@@ -55,8 +55,10 @@ fn existing_domain_call_uses_nullable_boolean_fields() {
 	let available: Option<bool> = old.available;
 	let registration: DomainRegistration = serde_json::from_str(r#"{"registered":true,"dnssec":false,"status":[]}"#).unwrap();
 	let dnssec: Option<bool> = registration.dnssec;
-	let status: Vec<String> = registration.status;
+	let status: Option<Vec<String>> = registration.status;
 	assert_eq!(available, Some(true));
 	assert_eq!(dnssec, Some(false));
-	assert!(status.is_empty());
+	assert_eq!(status, Some(vec![]));
+	let unknown: DomainRegistration = serde_json::from_str(r#"{"status":null}"#).unwrap();
+	assert!(unknown.status.is_none());
 }

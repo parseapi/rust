@@ -72,7 +72,7 @@ async fn main() {
 			.unwrap_or(Some("no ip".into()))
 	});
 	s.ok("continent", parse.continent("NA").await, |r| {
-		(r.name == "North America")
+		(r.name.as_deref() == Some("North America"))
 			.then_some(None)
 			.unwrap_or(Some("wrong name".into()))
 	});
@@ -103,7 +103,7 @@ async fn main() {
 			.state("NC", parseapi::StateOptions::default().country("US"))
 			.await,
 		|r| {
-			(r.name == "North Carolina")
+			(r.name.as_deref() == Some("North Carolina"))
 				.then_some(None)
 				.unwrap_or(Some("wrong".into()))
 		},
@@ -123,8 +123,7 @@ async fn main() {
 		},
 	);
 	s.ok("district", parse.district("37081", None).await, |r| {
-		r.name
-			.contains("Guilford")
+		r.name.as_deref().is_some_and(|name| name.contains("Guilford"))
 			.then_some(None)
 			.unwrap_or(Some("wrong district".into()))
 	});
@@ -134,10 +133,10 @@ async fn main() {
 			.city("charlotte", parseapi::CityOptions::default().country("US"))
 			.await,
 		|r| {
-			if r.name != "Charlotte" {
+			if r.name.as_deref() != Some("Charlotte") {
 				return Some("wrong city".into());
 			}
-			if !r.id.starts_with("city_") {
+			if !r.id.as_deref().is_some_and(|id| id.starts_with("city_")) {
 				return Some("missing id".into());
 			}
 			None
@@ -147,12 +146,12 @@ async fn main() {
 		.city("charlotte", parseapi::CityOptions::default().country("US"))
 		.await
 	{
-		Ok(c) => c.id,
+		Ok(c) => c.id.unwrap_or_default(),
 		Err(_) => String::new(),
 	};
 	if !city_id.is_empty() {
 		s.ok("city_id", parse.city_id(&city_id).await, |r| {
-			(r.id == city_id && r.name == "Charlotte")
+			(r.id.as_deref() == Some(city_id.as_str()) && r.name.as_deref() == Some("Charlotte"))
 				.then_some(None)
 				.unwrap_or(Some("id mismatch".into()))
 		});
@@ -265,7 +264,7 @@ async fn main() {
 			.unwrap_or(Some("expected invalid".into()))
 	});
 	s.ok("domain", parse.domain("gmail.com", None).await, |r| {
-		(r.available == Some(false))
+		(r.registered == Some(true))
 			.then_some(None)
 			.unwrap_or(Some("gmail registration is unknown or unregistered".into()))
 	});
@@ -283,14 +282,14 @@ async fn main() {
 			.unwrap_or(Some("no mx".into()))
 	});
 	s.ok("useragent", parse.useragent(UA, None).await, |r| {
-		(r.browser.as_ref().and_then(|browser| browser.name.as_deref()) == Some("Chrome"))
+		(r.client.as_ref().and_then(|browser| browser.name.as_deref()) == Some("Chrome"))
 			.then_some(None)
-			.unwrap_or(Some(format!("browser {:?}", r.browser)))
+			.unwrap_or(Some(format!("browser {:?}", r.client)))
 	});
 
 
 	s.ok("language", parse.language("en").await, |r| {
-		(r.language == "en" && r.name == "English")
+		(r.language == "en" && r.name.as_deref() == Some("English"))
 			.then_some(None)
 			.unwrap_or(Some("wrong language".into()))
 	});
@@ -317,7 +316,7 @@ async fn main() {
 		"holiday_date",
 		parse.holiday_date("US", "2026-12-25").await,
 		|r| {
-			(r.holiday.as_ref().map(|h| h.name.as_str()) == Some("Christmas Day"))
+			(r.holidays.iter().any(|h| h.name == "Christmas Day"))
 				.then_some(None)
 				.unwrap_or(Some("not christmas".into()))
 		},
@@ -371,18 +370,16 @@ async fn main() {
 		},
 	);
 	s.ok(
-		"point deep triad",
+		"point country",
 		parse
 			.point(
 				36.0726,
 				-79.792,
-				parseapi::PointOptions::default().deep(true),
+				parseapi::PointOptions::default(),
 			)
 			.await,
 		|r| {
-			r.country.is_some()
-				.then_some(None)
-				.unwrap_or(Some("deep missing".into()))
+			(r.country.as_deref() != Some("US")).then(|| "wrong country".into())
 		},
 	);
 

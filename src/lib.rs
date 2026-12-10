@@ -23,7 +23,7 @@ use std::time::Duration;
 
 const DEFAULT_BASE_URL: &str = "https://api.parseapi.com";
 // The response types' wire contract. Changes require a reviewed major SDK release.
-const API_VERSION: &str = "2.2.0";
+const API_VERSION: &str = "2.4.0";
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_RETRIES: u32 = 2;
 const RETRY_STATUS: [u16; 5] = [429, 500, 502, 503, 504];
@@ -54,6 +54,8 @@ pub enum Error {
 		retry_after: Option<String>,
 		/// Safe bounded identities, only for structured HTTP409 ambiguous_city.
 		candidates: Option<Vec<CityAmbiguityCandidate>>,
+		matches: Option<Vec<LookupMatch>>,
+		countries: Option<Vec<String>>,
 	},
 	/// Network failure after retries (DNS, timeout, connect).
 	Transport(Box<dyn std::error::Error + Send + Sync>),
@@ -120,7 +122,7 @@ pub struct IpOptions {
 
 impl IpOptions {
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -138,7 +140,7 @@ pub struct IpSelfOptions {
 
 impl IpSelfOptions {
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -162,7 +164,7 @@ impl StateOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -183,7 +185,7 @@ impl StateCountiesOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -210,7 +212,7 @@ impl CountyOptions {
 		self.state = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -226,6 +228,8 @@ pub struct CityOptions {
 	/// Display language for this request.
 	pub lang: Option<String>,
 	pub r#type: Option<String>,
+	pub level: Option<String>,
+	/// Compatibility alias for `level`.
 	pub grain: Option<String>,
 	pub hierarchy: bool,
 	pub aliases: bool,
@@ -235,6 +239,8 @@ pub struct CityOptions {
 impl CityOptions {
 	pub fn romanized(mut self,value:bool)->Self{self.romanized=value;self}
 	pub fn r#type(mut self, value: impl Into<String>) -> Self { self.r#type = Some(value.into()); self }
+	pub fn level(mut self, value: impl Into<String>) -> Self { self.level = Some(value.into()); self }
+	/// Compatibility alias for `level`.
 	pub fn grain(mut self, value: impl Into<String>) -> Self { self.grain = Some(value.into()); self }
 	pub fn hierarchy(mut self, value: bool) -> Self { self.hierarchy = value; self }
 	pub fn aliases(mut self, value: bool) -> Self { self.aliases = value; self }
@@ -251,7 +257,7 @@ impl CityOptions {
 		self.state = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -270,6 +276,8 @@ pub struct CitySearchOptions {
 	/// Display language for this request.
 	pub lang: Option<String>,
 	pub r#type: Option<String>,
+	pub level: Option<String>,
+	/// Compatibility alias for `level`.
 	pub grain: Option<String>,
 	pub hierarchy: bool,
 	pub aliases: bool,
@@ -308,6 +316,8 @@ impl CitySearchOptions {
 	pub fn page(mut self, value: bool) -> Self { self.page = value; self }
 
 	pub fn r#type(mut self, value: impl Into<String>) -> Self { self.r#type = Some(value.into()); self }
+	pub fn level(mut self, value: impl Into<String>) -> Self { self.level = Some(value.into()); self }
+	/// Compatibility alias for `level`.
 	pub fn grain(mut self, value: impl Into<String>) -> Self { self.grain = Some(value.into()); self }
 	pub fn hierarchy(mut self, value: bool) -> Self { self.hierarchy = value; self }
 	pub fn aliases(mut self, value: bool) -> Self { self.aliases = value; self }
@@ -328,8 +338,47 @@ impl CitySearchOptions {
 		self.limit = Some(value);
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
+}
+
+/// Radius and paging for neighbors of a selected City.
+#[derive(Debug, Clone, Default)]
+#[non_exhaustive]
+pub struct CityNearbyIdOptions {
+	pub radius: Option<f64>,
+	pub unit: Option<String>,
+	pub limit: Option<u32>,
+	pub cursor: Option<String>,
+	pub page: bool,
+	pub lang: Option<String>,
+}
+
+impl CityNearbyIdOptions {
+	pub fn radius(mut self, value: f64) -> Self {
+		self.radius = Some(value);
+		self
+	}
+	pub fn unit(mut self, value: impl Into<String>) -> Self {
+		self.unit = Some(value.into());
+		self
+	}
+	pub fn limit(mut self, value: u32) -> Self {
+		self.limit = Some(value);
+		self
+	}
+	pub fn cursor(mut self, value: impl Into<String>) -> Self {
+		self.cursor = Some(value.into());
+		self
+	}
+	pub fn page(mut self, value: bool) -> Self {
+		self.page = value;
+		self
+	}
+	pub fn lang(mut self, value: impl Into<String>) -> Self {
+		self.lang = Some(value.into());
+		self
+	}
 }
 
 /// Configures `city_nearby`. Omitted fields use API defaults.
@@ -347,6 +396,8 @@ pub struct CityNearbyOptions {
 	/// Display language for this request.
 	pub lang: Option<String>,
 	pub r#type: Option<String>,
+	pub level: Option<String>,
+	/// Compatibility alias for `level`.
 	pub grain: Option<String>,
 	pub hierarchy: bool,
 	pub aliases: bool,
@@ -384,6 +435,8 @@ impl CityNearbyOptions {
 	pub fn page(mut self, value: bool) -> Self { self.page = value; self }
 
 	pub fn r#type(mut self, value: impl Into<String>) -> Self { self.r#type = Some(value.into()); self }
+	pub fn level(mut self, value: impl Into<String>) -> Self { self.level = Some(value.into()); self }
+	/// Compatibility alias for `level`.
 	pub fn grain(mut self, value: impl Into<String>) -> Self { self.grain = Some(value.into()); self }
 	pub fn hierarchy(mut self, value: bool) -> Self { self.hierarchy = value; self }
 	pub fn aliases(mut self, value: bool) -> Self { self.aliases = value; self }
@@ -415,7 +468,7 @@ impl CityNearbyOptions {
 		self.limit = Some(value);
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -436,7 +489,7 @@ impl PostalOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -469,7 +522,7 @@ impl PostalNearbyOptions {
 		self.unit = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -490,7 +543,7 @@ impl PostalDistanceOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -502,7 +555,7 @@ pub struct EmailOptions {
 }
 
 impl EmailOptions {
-	/// Sets the `deep` query option.
+	/// Compatibility alias for an explicit metered mailbox verification.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -541,7 +594,7 @@ impl NameOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -563,7 +616,7 @@ impl PhoneOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -584,7 +637,7 @@ impl CarrierOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -617,7 +670,7 @@ impl HlrOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -658,7 +711,7 @@ pub struct DomainOptions {
 }
 
 impl DomainOptions {
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -673,7 +726,7 @@ pub struct UseragentOptions {
 }
 
 impl UseragentOptions {
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -710,6 +763,8 @@ pub struct TimeOptions {
 	pub unlocode: Option<String>,
 	pub address: Option<String>,
 
+	pub datetime: Option<String>,
+	/// Compatibility alias for `datetime`.
 	pub at: Option<String>,
 	pub to: Option<String>,
 	/// One to ten destination zones, preserving order and duplicates. Mutually exclusive with to.
@@ -734,7 +789,9 @@ impl TimeOptions {
 	pub fn targets(mut self, value: impl IntoIterator<Item = impl Into<String>>) -> Self { self.targets = Some(value.into_iter().map(Into::into).collect()); self }
 	pub fn disambiguation(mut self, value: impl Into<String>) -> Self { self.disambiguation = Some(value.into()); self }
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
-	/// Sets the `at` query option.
+	/// Compatibility spelling for `datetime`.
+	pub fn datetime(mut self, value: impl Into<String>) -> Self { self.datetime = Some(value.into()); self }
+	/// Compatibility alias for `datetime`.
 	pub fn at(mut self, value: impl Into<String>) -> Self {
 		self.at = Some(value.into());
 		self
@@ -744,7 +801,7 @@ impl TimeOptions {
 		self.to = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -756,6 +813,8 @@ pub struct TimeZonesOptions {
 	pub area: Option<String>,
 	pub offset: Option<String>,
 	pub abbreviation: Option<String>,
+	pub datetime: Option<String>,
+	/// Compatibility alias for `datetime`.
 	pub at: Option<String>,
 	pub sort: Option<String>,
 	pub dst: Option<bool>,
@@ -767,6 +826,8 @@ impl TimeZonesOptions {
 	pub fn area(mut self, value: impl Into<String>) -> Self { self.area = Some(value.into()); self }
 	pub fn offset(mut self, value: impl Into<String>) -> Self { self.offset = Some(value.into()); self }
 	pub fn abbreviation(mut self, value: impl Into<String>) -> Self { self.abbreviation = Some(value.into()); self }
+	pub fn datetime(mut self, value: impl Into<String>) -> Self { self.datetime = Some(value.into()); self }
+	/// Compatibility alias for `datetime`.
 	pub fn at(mut self, value: impl Into<String>) -> Self { self.at = Some(value.into()); self }
 	pub fn sort(mut self, value: impl Into<String>) -> Self { self.sort = Some(value.into()); self }
 	pub fn dst(mut self, value: bool) -> Self { self.dst = Some(value); self }
@@ -778,6 +839,8 @@ impl TimeZonesOptions {
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct TimeAtOptions {
+	pub datetime: Option<String>,
+	/// Compatibility alias for `datetime`.
 	pub at: Option<String>,
 	pub to: Option<String>,
 	/// One to ten destination zones, preserving order and duplicates. Mutually exclusive with to.
@@ -799,12 +862,14 @@ impl TimeAtOptions {
 		self
 	}
 
-	/// Sets the `at` query option.
+	/// Compatibility spelling for `datetime`.
+	pub fn datetime(mut self, value: impl Into<String>) -> Self { self.datetime = Some(value.into()); self }
+	/// Compatibility alias for `datetime`.
 	pub fn at(mut self, value: impl Into<String>) -> Self {
 		self.at = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -812,6 +877,8 @@ impl TimeAtOptions {
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct TimezoneOptions {
+	pub datetime: Option<String>,
+	/// Compatibility alias for `datetime`.
 	pub at: Option<String>,
 	pub to: Option<String>,
 	pub deep: bool,
@@ -821,7 +888,9 @@ pub struct TimezoneOptions {
 
 impl TimezoneOptions {
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
-	/// Sets the `at` query option.
+	/// Compatibility spelling for `datetime`.
+	pub fn datetime(mut self, value: impl Into<String>) -> Self { self.datetime = Some(value.into()); self }
+	/// Compatibility alias for `datetime`.
 	pub fn at(mut self, value: impl Into<String>) -> Self {
 		self.at = Some(value.into());
 		self
@@ -831,7 +900,7 @@ impl TimezoneOptions {
 		self.to = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -839,6 +908,8 @@ impl TimezoneOptions {
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct TimezoneAtOptions {
+	pub datetime: Option<String>,
+	/// Compatibility alias for `datetime`.
 	pub at: Option<String>,
 	pub deep: bool,
 	/// Display language for this request.
@@ -847,12 +918,14 @@ pub struct TimezoneAtOptions {
 
 impl TimezoneAtOptions {
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
-	/// Sets the `at` query option.
+	/// Compatibility spelling for `datetime`.
+	pub fn datetime(mut self, value: impl Into<String>) -> Self { self.datetime = Some(value.into()); self }
+	/// Compatibility alias for `datetime`.
 	pub fn at(mut self, value: impl Into<String>) -> Self {
 		self.at = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -879,7 +952,7 @@ impl DateOptions {
 		self.to = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -900,7 +973,7 @@ impl DateTodayOptions {
 		self.to = Some(value.into());
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -974,7 +1047,7 @@ impl NaicsSearchOptions {
 		self.limit = Some(value);
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -1009,7 +1082,7 @@ impl EmojiSearchOptions {
 		self.limit = Some(value);
 		self
 	}
-	/// Requests optional detail from the same lookup.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 }
 
@@ -1027,7 +1100,7 @@ impl AddressOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -1175,7 +1248,7 @@ impl CompanyOptions {
 		self.country = Some(value.into());
 		self
 	}
-	/// Sets the `deep` query option.
+	/// Compatibility option. Profile fields are automatic in HTTP 2.4.
 	pub fn deep(mut self, value: bool) -> Self {
 		self.deep = value;
 		self
@@ -1222,6 +1295,8 @@ pub struct CityNearestOptions {
 	pub country: Option<String>,
 	pub state: Option<String>,
 	pub r#type: Option<String>,
+	pub level: Option<String>,
+	/// Compatibility alias for `level`.
 	pub grain: Option<String>,
 	pub hierarchy: bool,
 }
@@ -1230,6 +1305,8 @@ impl CityNearestOptions {
 	pub fn country(mut self, value: impl Into<String>) -> Self { self.country = Some(value.into()); self }
 	pub fn state(mut self, value: impl Into<String>) -> Self { self.state = Some(value.into()); self }
 	pub fn r#type(mut self, value: impl Into<String>) -> Self { self.r#type = Some(value.into()); self }
+	pub fn level(mut self, value: impl Into<String>) -> Self { self.level = Some(value.into()); self }
+	/// Compatibility alias for `level`.
 	pub fn grain(mut self, value: impl Into<String>) -> Self { self.grain = Some(value.into()); self }
 	pub fn hierarchy(mut self, value: bool) -> Self { self.hierarchy = value; self }
 
@@ -1432,6 +1509,51 @@ fn retry_delay(attempt: u32, retry_after: Option<&str>) -> Option<Duration> {
 	Some(Duration::from_millis((jitter() * (250.0 * 2_f64.powi(attempt.min(5) as i32)).min(RETRY_AFTER_CAP_MS)) as u64))
 }
 
+/// Public identity fields of a choice offered by an exact lookup.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[non_exhaustive]
+pub struct LookupMatch {
+	pub id: Option<String>,
+	pub name: Option<String>,
+	pub name_local: Option<String>,
+	pub country: Option<String>,
+	pub country_name: Option<String>,
+	pub state: Option<String>,
+	pub state_name: Option<String>,
+	pub r#type: Option<String>,
+	pub county: Option<String>,
+	pub emoji: Option<String>,
+}
+
+fn lookup_matches(code: &str, rows: &serde_json::Value) -> Option<Vec<LookupMatch>> {
+	let rows = rows.as_array()?;
+	let keys: &[&str] = match code {
+		"ambiguous_city" => &["id", "name", "name_local", "country", "country_name", "state", "state_name", "type"],
+		"ambiguous_company" => &["id", "name"],
+		"ambiguous_state" => &["country", "state", "name", "type"],
+		"ambiguous_county" => &["country", "state", "county", "name"],
+		"ambiguous_emoji" => &["emoji", "name"],
+		_ => return None,
+	};
+	let limit = if matches!(code, "ambiguous_city" | "ambiguous_company") { 2 } else { rows.len() };
+	Some(rows.iter().take(limit).filter_map(|row| {
+		let mut choice = serde_json::Map::new();
+		if code == "ambiguous_city" {
+			let id = row.get("id")?.as_str()?;
+			if id.len() != 17 || !id.starts_with("city_") || !id[5..].bytes().all(|b| b"23456789abcdefghjkmnpqrstuvwxyz".contains(&b)) || row.get("object").is_some_and(|v| v.as_str() != Some("city")) { return None; }
+		}
+		for &key in keys {
+			let value = row.get(key);
+			if code == "ambiguous_city" && key != "id" && !value.is_some_and(|v| v.is_null() || v.as_str().is_some_and(|s| s.chars().count() <= 255)) { continue; }
+			let value = value?;
+			let nullable = code == "ambiguous_city" || (code == "ambiguous_state" && key == "type") || (code == "ambiguous_county" && key == "state");
+			if !(value.is_string() || (nullable && value.is_null())) { return None; }
+			choice.insert(key.into(), value.clone());
+		}
+		serde_json::from_value(serde_json::Value::Object(choice)).ok()
+	}).collect())
+}
+
 fn build_error(status: u16, body: &str, retry_after: Option<String>) -> Error {
 	let parsed: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
 	let field = |name: &str| parsed.get(name).and_then(|v| v.as_str()).map(str::to_owned);
@@ -1442,6 +1564,10 @@ fn build_error(status: u16, body: &str, retry_after: Option<String>) -> Error {
 		docs: field("docs"),
 		request_id: field("request_id"),
 		retry_after,
+		matches: if status == 409 { lookup_matches(parsed["code"].as_str().unwrap_or(""), &parsed["matches"]) } else { None },
+		countries: if status == 409 && parsed["code"] == "ambiguous_postal" {
+			parsed["countries"].as_array().map(|items| items.iter().filter_map(|v| v.as_str()).filter(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_uppercase())).map(str::to_owned).collect())
+		} else { None },
 		candidates: if status==409 && field("code").as_deref()==Some("ambiguous_city") {city_error_candidates(parsed.get("candidates"))} else {None},
 	}
 }
@@ -1513,9 +1639,10 @@ impl Client {
 		} else {
 			self.retries
 		};
+		query.retain(|(key, _)| !matches!(*key, "deep" | "details" | "page"));
 		let url = format!("{}{}", self.base_url, path);
-		if body.is_none() && matches!(path, "/email/verify" | "/emoji/parse" | "/emoji/convert") {
-			let field = if path == "/email/verify" { "email" } else { "text" };
+		if body.is_none() && matches!(path, "/email/verify" | "/emoji/parse" | "/emoji/convert" | "/useragent") {
+			let field = match path { "/email/verify" => "email", "/useragent" => "ua", _ => "text" };
 			if let Ok(mut candidate) = reqwest::Url::parse(&url) {
 				candidate.query_pairs_mut().extend_pairs(query.iter().map(|(key, value)| (*key, value.as_str())));
 				if candidate.as_str().len() > 8000 {
@@ -1721,12 +1848,12 @@ impl Client {
 		push(&mut query, "country", opts.country);
 		push(&mut query, "state", opts.state);
 		push(&mut query, "type", opts.r#type);
-		push(&mut query, "grain", opts.grain);
-		push(&mut query, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+		push(&mut query, "level", opts.level.or(opts.grain));
+
 		push(&mut query, "aliases", opts.aliases.then(|| "true".to_string()));
 		push(&mut query, "ambiguity", opts.ambiguity);
 		push_deep(&mut query, opts.deep);
-		push(&mut query,"romanized",opts.romanized.then(||"true".into()));
+
 		self.get(&format!("/city/{}", seg(name)), query, None).await
 	}
 
@@ -1740,11 +1867,21 @@ impl Client {
 		let opts = opts.into().unwrap_or_default();
 		let mut query = Query::new();
 		push(&mut query, "lang", opts.lang);
-		push(&mut query, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+
 		push_deep(&mut query, opts.deep);
-		push(&mut query,"romanized",opts.romanized.then(||"true".into()));
+
 		self.get(&format!("/city/id/{}", seg(id)), query, None)
 			.await
+	}
+
+	/// Fetch a city by its stable directory ID.
+	pub async fn get_city(&self, id: &str) -> Result<City> {
+		self.city_id(id).await
+	}
+
+	/// Fetch a city by ID with the requested options.
+	pub async fn get_city_with_options(&self, id: &str, opts: impl Into<Option<CityIdOptions>>) -> Result<City> {
+		self.city_id_with_options(id, opts).await
 	}
 
 	/// Calls `/city`.
@@ -1766,12 +1903,12 @@ impl Client {
 			opts.limit.map(|value| value.to_string()),
 		);
 		push(&mut params, "type", opts.r#type);
-		push(&mut params, "grain", opts.grain);
-		push(&mut params, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+		push(&mut params, "level", opts.level.or(opts.grain));
+
 		push(&mut params, "aliases", opts.aliases.then(|| "true".to_string()));
 		push_deep(&mut params, opts.deep);
-		push(&mut params,"romanized",opts.romanized.then(||"true".into()));
-		push_city_collection(&mut params, opts.min_population, opts.max_population, opts.bbox, opts.sort, opts.page, opts.cursor);
+
+		push_city_collection(&mut params, opts.min_population, opts.max_population, opts.bbox, opts.sort, opts.cursor);
 		push_city_extra(&mut params, opts.countries, opts.exclude_countries, opts.timezones, opts.min_elevation, opts.max_elevation);
 		if params.iter().any(|(key,_)|*key=="match"||*key=="max_distance") {
 			let mut page:serde_json::Value=self.get("/city/search",params,None).await?;
@@ -1796,11 +1933,23 @@ impl Client {
 		push(&mut query, "country", opts.country);
 		push(&mut query, "state", opts.state);
 		push(&mut query, "type", opts.r#type);
-		push(&mut query, "grain", opts.grain);
-		push(&mut query, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+		push(&mut query, "level", opts.level.or(opts.grain));
+
 		push_deep(&mut query, opts.deep);
-		push(&mut query,"romanized",opts.romanized.then(||"true".into()));
+
 		self.get("/city", query, None).await
+	}
+
+	/// Find neighbors of a selected City using HTTP 2.4.
+	pub async fn city_nearby_id(&self, id: &str, opts: impl Into<Option<CityNearbyIdOptions>>) -> Result<CityNearby> {
+		let opts = opts.into().unwrap_or_default();
+		let mut query = Query::new();
+		push(&mut query, "radius", opts.radius.map(|v| v.to_string()));
+		push(&mut query, "unit", opts.unit);
+		push(&mut query, "limit", opts.limit.map(|v| v.to_string()));
+		push(&mut query, "cursor", opts.cursor);
+		push(&mut query, "lang", opts.lang);
+		self.get(&format!("/city/id/{}/nearby", seg(id)), query, None).await
 	}
 
 	/// Calls `/city/{name}/nearby`.
@@ -1826,13 +1975,13 @@ impl Client {
 			opts.limit.map(|value| value.to_string()),
 		);
 		push(&mut query, "type", opts.r#type);
-		push(&mut query, "grain", opts.grain);
-		push(&mut query, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+		push(&mut query, "level", opts.level.or(opts.grain));
+
 		push(&mut query, "aliases", opts.aliases.then(|| "true".to_string()));
 		push(&mut query, "ambiguity", opts.ambiguity);
 		push_deep(&mut query, opts.deep);
-		push(&mut query,"romanized",opts.romanized.then(||"true".into()));
-		push_city_collection(&mut query, opts.min_population, opts.max_population, opts.bbox, opts.sort, opts.page, opts.cursor);
+
+		push_city_collection(&mut query, opts.min_population, opts.max_population, opts.bbox, opts.sort, opts.cursor);
 		push_city_extra(&mut query, opts.countries, opts.exclude_countries, opts.timezones, opts.min_elevation, opts.max_elevation);
 		self.get(&format!("/city/{}/nearby", seg(name)), query, None)
 			.await
@@ -1971,7 +2120,7 @@ impl Client {
 	}
 
 	/// Look up phone status at the last check. Live means assigned and connected means reachable at
-	/// that check. Cached results may be returned. Null means unconfirmed. Deep adds network
+	/// that check. Cached results may be returned. Null means unconfirmed. This check includes network
 	/// diagnostics within the same metered lookup. No automatic retries by default.
 	pub async fn hlr(&self, number: &str, opts: impl Into<Option<HlrOptions>>) -> Result<Hlr> {
 		let opts = opts.into().unwrap_or_default();
@@ -1997,7 +2146,7 @@ impl Client {
 		self.get(&format!("/stack/{}", seg(domain)), query, None).await
 	}
 
-	/// Check whether a domain is registered. Deep adds registration dates, registrar, status and DNSSEC on paid plans.
+	/// Check whether a domain is registered. Available registration details include dates, registrar, status and DNSSEC on paid plans.
 	pub async fn domain(
 		&self,
 		domain: &str,
@@ -2063,12 +2212,9 @@ impl Client {
 	pub async fn useragent(
 		&self,
 		ua: &str,
-		opts: impl Into<Option<UseragentOptions>>,
+		_opts: impl Into<Option<UseragentOptions>>,
 	) -> Result<Useragent> {
-		let opts = opts.into().unwrap_or_default();
-		let mut query = Query::new();
-		push_deep(&mut query, opts.deep);
-		self.get("/useragent", query, Some(ua)).await
+		self.get("/useragent", vec![("ua", ua.to_owned())], None).await
 	}
 
 
@@ -2140,6 +2286,10 @@ impl Client {
 	}
 
 
+	pub async fn time_from(&self, opts: TimeOptions) -> Result<Time> {
+		self.time("", opts).await
+	}
+
 	/// Calls `/time/{timezone}`.
 	pub async fn time(
 		&self,
@@ -2162,9 +2312,8 @@ impl Client {
 		push(&mut query, "address", opts.address);
 
 		push(&mut query, "lang", opts.lang);
-		push(&mut query, "at", opts.at);
-		push(&mut query, "targets", time_targets(opts.targets, opts.to.as_deref())?);
-		push(&mut query, "to", opts.to);
+		push(&mut query, "datetime", opts.datetime.or(opts.at));
+		push(&mut query, "to", time_targets(opts.targets, opts.to.as_deref())?.or(opts.to));
 		push(&mut query, "disambiguation", opts.disambiguation);
 		let path = if timezone.is_empty() { "/time".to_string() } else { format!("/time/{}", seg(timezone)) };
 		push_deep(&mut query, opts.deep);
@@ -2184,12 +2333,15 @@ impl Client {
 		push(&mut query, "lang", opts.lang);
 		push(&mut query, "lat", Some(lat.to_string()));
 		push(&mut query, "lon", Some(lon.to_string()));
-		push(&mut query, "at", opts.at);
-		push(&mut query, "targets", time_targets(opts.targets, opts.to.as_deref())?);
-		push(&mut query, "to", opts.to);
+		push(&mut query, "datetime", opts.datetime.or(opts.at));
+		push(&mut query, "to", time_targets(opts.targets, opts.to.as_deref())?.or(opts.to));
 		push(&mut query, "disambiguation", opts.disambiguation);
 		push_deep(&mut query, opts.deep);
 		self.get("/time", query, None).await
+	}
+
+	pub async fn list_time_zones(&self, opts: impl Into<Option<TimeZonesOptions>>) -> Result<TimeZones> {
+		self.time_zones_with_options("", opts).await
 	}
 
 	/// Search serving timezone IDs. An empty query lists all.
@@ -2206,7 +2358,7 @@ impl Client {
 		push(&mut values, "area", opts.area);
 		push(&mut values, "offset", opts.offset);
 		push(&mut values, "abbreviation", opts.abbreviation);
-		push(&mut values, "at", opts.at);
+		push(&mut values, "datetime", opts.datetime.or(opts.at));
 		push(&mut values, "sort", opts.sort);
 		push(&mut values, "dst", opts.dst.map(|value| value.to_string()));
 		push(&mut values, "observes_dst", opts.observes_dst.map(|value| value.to_string()));
@@ -2223,7 +2375,7 @@ impl Client {
 		let opts = opts.into().unwrap_or_default();
 		let mut query = Query::new();
 		push(&mut query, "lang", opts.lang);
-		push(&mut query, "at", opts.at);
+		push(&mut query, "datetime", opts.datetime.or(opts.at));
 		push(&mut query, "to", opts.to);
 		push_deep(&mut query, opts.deep);
 		self.get(&format!("/timezone/{}", seg(timezone)), query, None)
@@ -2242,7 +2394,7 @@ impl Client {
 		push(&mut query, "lang", opts.lang);
 		push(&mut query, "lat", Some(lat.to_string()));
 		push(&mut query, "lon", Some(lon.to_string()));
-		push(&mut query, "at", opts.at);
+		push(&mut query, "datetime", opts.datetime.or(opts.at));
 		push_deep(&mut query, opts.deep);
 		self.get("/timezone", query, None).await
 	}
@@ -2299,7 +2451,7 @@ impl Client {
 		self.get("/elevation", query, None).await
 	}
 
-	/// Resolve the country, state, district and timezone at coordinates. Deep adds terrain and compact
+	/// Resolve the country, state, district and timezone at coordinates. Eligible plans include terrain and compact
 	/// nearest-city context on every plan. The timezone ID stays in core. The nearest city is null
 	/// when none is within 200 km.
 	pub async fn point(
@@ -2317,9 +2469,9 @@ impl Client {
 		self.get("/point", query, None).await
 	}
 
-	/// Get current conditions in metric and imperial units. Paid deep adds specialist current
-	/// measurements, forecasts and related detail. With deep, date selects a past UTC day (YYYY-MM-DD)
-	/// in history alongside current conditions. Date alone does not request history.
+	/// Get current conditions in metric and imperial units. Eligible plans include specialist current
+	/// measurements, forecasts and related detail. A date selects a past UTC day (YYYY-MM-DD)
+	/// in history alongside current conditions.
 	pub async fn weather(
 		&self,
 		lat: f64,
@@ -2370,6 +2522,11 @@ impl Client {
 
 
 		self.get("/emoji/catalog", query, None).await
+	}
+
+	/// Convert using the CLDR dictionary.
+	pub async fn convert_emoji(&self, text: &str, direction: &str) -> Result<EmojiConversion> {
+		self.emoji_convert(text, direction, "cldr").await
 	}
 
 	pub async fn emoji_convert(&self, text: &str, direction: &str, shortcode_source: &str) -> Result<EmojiConversion> {
@@ -2426,7 +2583,8 @@ impl Client {
 		self.get("/address", params, None).await
 	}
 
-	/// Calls `/company/{number}`.
+	/// National company-number lookup is retired.
+	#[deprecated(note = "Use company_search and get_company.")]
 	pub async fn company(
 		&self,
 		number: &str,
@@ -2456,6 +2614,16 @@ impl Client {
 		push_deep(&mut query, opts.deep);
 		self.get(&format!("/company/id/{}", seg(id)), query, None)
 			.await
+	}
+
+	/// Fetch a company by its stable directory ID.
+	pub async fn get_company(&self, id: &str) -> Result<CompanyProfile> {
+		self.company_id(id).await
+	}
+
+	/// Fetch a company by ID with the requested options.
+	pub async fn get_company_with_options(&self, id: &str, opts: impl Into<Option<CompanyIdOptions>>) -> Result<CompanyProfile> {
+		self.company_id_with_options(id, opts).await
 	}
 
 	/// One bounded page, with optional detail on each profile and no hidden lookups.
@@ -2626,6 +2794,8 @@ pub struct CityListOptions {
 	pub deep: bool,
 	pub lang: Option<String>,
 	pub r#type: Option<String>,
+	pub level: Option<String>,
+	/// Compatibility alias for `level`.
 	pub grain: Option<String>,
 	pub hierarchy: bool,
 	pub min_population: Option<u64>,
@@ -2656,6 +2826,8 @@ impl CityListOptions {
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
 	pub fn r#type(mut self, value: impl Into<String>) -> Self { self.r#type = Some(value.into()); self }
+	pub fn level(mut self, value: impl Into<String>) -> Self { self.level = Some(value.into()); self }
+	/// Compatibility alias for `level`.
 	pub fn grain(mut self, value: impl Into<String>) -> Self { self.grain = Some(value.into()); self }
 	pub fn hierarchy(mut self, value: bool) -> Self { self.hierarchy = value; self }
 	pub fn min_population(mut self, value: u64) -> Self { self.min_population = Some(value); self }
@@ -2679,6 +2851,8 @@ pub struct CityNearbyCoordsOptions {
 	pub deep: bool,
 	pub lang: Option<String>,
 	pub r#type: Option<String>,
+	pub level: Option<String>,
+	/// Compatibility alias for `level`.
 	pub grain: Option<String>,
 	pub hierarchy: bool,
 	pub radius: Option<f64>,
@@ -2711,6 +2885,8 @@ impl CityNearbyCoordsOptions {
 	pub fn deep(mut self, value: bool) -> Self { self.deep = value; self }
 	pub fn lang(mut self, value: impl Into<String>) -> Self { self.lang = Some(value.into()); self }
 	pub fn r#type(mut self, value: impl Into<String>) -> Self { self.r#type = Some(value.into()); self }
+	pub fn level(mut self, value: impl Into<String>) -> Self { self.level = Some(value.into()); self }
+	/// Compatibility alias for `level`.
 	pub fn grain(mut self, value: impl Into<String>) -> Self { self.grain = Some(value.into()); self }
 	pub fn hierarchy(mut self, value: bool) -> Self { self.hierarchy = value; self }
 	pub fn min_population(mut self, value: u64) -> Self { self.min_population = Some(value); self }
@@ -2724,14 +2900,13 @@ impl CityNearbyCoordsOptions {
 	pub fn unit(mut self, value: impl Into<String>) -> Self { self.unit = Some(value.into()); self }
 }
 
-fn push_city_collection(query: &mut Query, min_population: Option<u64>, max_population: Option<u64>, bbox: Option<String>, sort: Option<String>, page: bool, cursor: Option<String>) {
+fn push_city_collection(query: &mut Query, min_population: Option<u64>, max_population: Option<u64>, bbox: Option<String>, sort: Option<String>, cursor: Option<String>) {
 	push(query, "min_population", min_population.map(|value| value.to_string()));
 	push(query, "max_population", max_population.map(|value| value.to_string()));
 
 	push(query, "bbox", bbox);
 	push(query, "sort", sort);
 
-	push(query, "page", page.then(|| "true".to_string()));
 	push(query, "cursor", cursor);
 }
 
@@ -2773,7 +2948,7 @@ fn push_city_extra(query:&mut Query,countries:Option<Vec<String>>,excluded:Optio
 
 fn city_error_candidates(value:Option<&serde_json::Value>)->Option<Vec<CityAmbiguityCandidate>> {
  let rows=value?.as_array()?;Some(rows.iter().take(2).filter_map(|row| {
-  let id=row.get("id")?.as_str()?;if id.len()!=17 || !id.starts_with("city_") || !id[5..].bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()) || row.get("object")?.as_str()? != "city" {return None}
+  let id=row.get("id")?.as_str()?;if id.len()!=17 || !id.starts_with("city_") || !id[5..].bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()) || row.get("object").is_some_and(|kind| kind.as_str() != Some("city")) {return None}
   let mut safe=serde_json::Map::new();safe.insert("id".into(),serde_json::json!(id));safe.insert("object".into(),serde_json::json!("city"));
   for key in ["name","name_local","country","country_name","state","state_name","type"] {if let Some(item)=row.get(key) {if item.is_null()||item.as_str().is_some_and(|v|v.chars().count()<=255){safe.insert(key.into(),item.clone());}}}
   serde_json::from_value(serde_json::Value::Object(safe)).ok()
@@ -2782,21 +2957,21 @@ fn city_error_candidates(value:Option<&serde_json::Value>)->Option<Vec<CityAmbig
 
 
 impl Client {
-/// Browses `/city?browse=true` and always returns pagination metadata.
+/// Lists cities at `/city` and always returns pagination metadata.
 	pub async fn city_list(&self, opts: impl Into<Option<CityListOptions>>) -> Result<CityList> {
 		let opts = opts.into().unwrap_or_default();
 		let mut query = Query::new();
-		push(&mut query, "browse", Some("true".to_string()));
+
 		push(&mut query, "country", opts.country);
 		push(&mut query, "state", opts.state);
 		push(&mut query, "limit", opts.limit.map(|value| value.to_string()));
 		push(&mut query, "lang", opts.lang);
 		push(&mut query, "type", opts.r#type);
-		push(&mut query, "grain", opts.grain);
-		push(&mut query, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+		push(&mut query, "level", opts.level.or(opts.grain));
+
 		push_deep(&mut query, opts.deep);
-		push(&mut query,"romanized",opts.romanized.then(||"true".into()));
-		push_city_collection(&mut query, opts.min_population, opts.max_population, opts.bbox, opts.sort, false, opts.cursor);
+
+		push_city_collection(&mut query, opts.min_population, opts.max_population, opts.bbox, opts.sort, opts.cursor);
 		push_city_extra(&mut query, opts.countries, opts.exclude_countries, opts.timezones, opts.min_elevation, opts.max_elevation);
 		
 
@@ -2817,11 +2992,11 @@ impl Client {
 		push(&mut query, "limit", opts.limit.map(|value| value.to_string()));
 		push(&mut query, "lang", opts.lang);
 		push(&mut query, "type", opts.r#type);
-		push(&mut query, "grain", opts.grain);
-		push(&mut query, "hierarchy", opts.hierarchy.then(|| "true".to_string()));
+		push(&mut query, "level", opts.level.or(opts.grain));
+
 		push_deep(&mut query, opts.deep);
-		push(&mut query,"romanized",opts.romanized.then(||"true".into()));
-		push_city_collection(&mut query, opts.min_population, opts.max_population, opts.bbox, opts.sort, false, opts.cursor);
+
+		push_city_collection(&mut query, opts.min_population, opts.max_population, opts.bbox, opts.sort, opts.cursor);
 		push_city_extra(&mut query, opts.countries, opts.exclude_countries, opts.timezones, opts.min_elevation, opts.max_elevation);
 		
 
@@ -2845,12 +3020,12 @@ impl Client {
 pub async fn city_siblings(&self,id:&str,opts:impl Into<Option<CityRelationsOptions>>)->Result<CityRelations> {self.city_relations(id,"siblings",opts.into().unwrap_or_default()).await}
 
 async fn city_relations(&self,id:&str,relation:&str,opts:CityRelationsOptions)->Result<CityRelations> {
-        let mut query=Query::new();push(&mut query,"limit",opts.limit.map(|v|v.to_string()));push(&mut query,"cursor",opts.cursor);push(&mut query,"romanized",opts.romanized.then(||"true".into()));push(&mut query,"hierarchy",opts.hierarchy.then(||"true".into()));push(&mut query,"lang",opts.lang);push_deep(&mut query,opts.deep);
+        let mut query=Query::new();push(&mut query,"limit",opts.limit.map(|v|v.to_string()));push(&mut query,"cursor",opts.cursor);push(&mut query,"lang",opts.lang);push_deep(&mut query,opts.deep);
         self.get(&format!("/city/id/{}/{relation}",seg(id)),query,None).await
     }
 
 pub async fn city_ancestors(&self,id:&str,opts:impl Into<Option<CityAncestorsOptions>>)->Result<CityRelations> {
-        let opts=opts.into().unwrap_or_default();let mut query=Query::new();push(&mut query,"romanized",opts.romanized.then(||"true".into()));push(&mut query,"hierarchy",opts.hierarchy.then(||"true".into()));push(&mut query,"lang",opts.lang);push_deep(&mut query,opts.deep);self.get(&format!("/city/id/{}/ancestors",seg(id)),query,None).await
+        let opts=opts.into().unwrap_or_default();let mut query=Query::new();push(&mut query,"lang",opts.lang);push_deep(&mut query,opts.deep);self.get(&format!("/city/id/{}/ancestors",seg(id)),query,None).await
     }
 
 

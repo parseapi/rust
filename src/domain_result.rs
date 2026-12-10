@@ -30,6 +30,7 @@ pub struct DomainResult {
 	pub domain: String,
 	/// Some(true) means unregistered, Some(false) registered, None unknown.
 	pub available: Option<bool>,
+	pub registered: Option<bool>,
 	pub registration: Option<DomainRegistrationResult>,
 }
 

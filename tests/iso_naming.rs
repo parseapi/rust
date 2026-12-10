@@ -46,7 +46,7 @@ fn state_county_iso_code_keeps_canonical_null_and_exact_place() {
  }
  let feature=serde_json::json!({"type":"Feature","properties":{"county":"E09000033","iso_code":"GB-WSM","type":"district"},"geometry":null});
  let county:parseapi::County=serde_json::from_value(feature["properties"].clone()).unwrap();
- assert_eq!(county.iso_code.as_deref(),Some("GB-WSM"));assert_eq!(county.county,"E09000033");assert_eq!(county.kind.as_deref(),Some("district"));
+ assert_eq!(county.iso_code.as_deref(),Some("GB-WSM"));assert_eq!(county.county.as_deref(),Some("E09000033"));assert_eq!(county.kind.as_deref(),Some("district"));
  let list:parseapi::StateCounties=serde_json::from_str(r#"{"counties":[{"county":"29","iso_code":"FR-29"},{"county":"08031","iso_code":null},{"county":"old"}]}"#).unwrap();
  assert_eq!(list.counties[0].iso_code.as_deref(),Some("FR-29"));assert!(list.counties[1].iso_code.is_none());assert!(list.counties[2].iso_code.is_none());
 }

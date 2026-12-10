@@ -1,8 +1,8 @@
 use parseapi::*;
 
 const CORE: &str = r#"{"id":"co_222222222222","name":"Example","country":"US","website":null,"listings":[{"exchange":"Future Exchange","symbol":"A/B"}],"address":null}"#;
-const PROFILE: &str = r#"{"id":"co_222222222222","name":"Example","country":"US","website":null,"listings":[{"exchange":"Future Exchange","symbol":"A/B"}],"address":null,"future":true,"legal_name":"Example Inc.","aliases":[],"jurisdiction":{"country":"US","state":null},"status":"future-status","websites":[{"domain":"example.com","url":null}],"identifiers":[{"type":"registration","authority":"future:registry","value":"0000123"}],"incorporated":null,"addresses":[{"type":"future-role","street":null,"city":"Example City","state":null,"postal":null,"country":"US"}],"industries":[{"type":"future-scheme","code":"001","name":null}],"parent":null,"description":null,"logo":null,"socials":[],"founded":{"value":"2006","precision":"year"},"sources":[{"type":"website","url":"https://example.com/","fields":["founded"],"observed_at":"2026-09-23T17:35:06.956Z","updated_at":null,"future":true}]}"#;
-const SEARCH: &str = r#"{"companies":[{"id":"co_222222222222","name":"Example","country":"US","website":null,"listings":[{"exchange":"Future Exchange","symbol":"A/B"}],"address":null,"future":true,"match":{"field":"future-field","value":"0000123","type":"future-scheme","authority":null,"exchange":null,"future":true},"legal_name":"Example Inc.","aliases":[],"jurisdiction":{"country":"US","state":null},"status":"future-status","websites":[{"domain":"example.com","url":null}],"identifiers":[{"type":"registration","authority":"future:registry","value":"0000123"}],"incorporated":null,"addresses":[{"type":"future-role","street":null,"city":"Example City","state":null,"postal":null,"country":"US"}],"industries":[{"type":"future-scheme","code":"001","name":null}],"parent":null,"description":null,"logo":null,"socials":[],"founded":{"value":"2006","precision":"year"},"sources":[{"type":"website","url":"https://example.com/","fields":["founded"],"observed_at":"2026-09-23T17:35:06.956Z","updated_at":null,"future":true}]}],"next":"opaque+/="}"#;
+const PROFILE: &str = r#"{"id":"co_222222222222","name":"Example","country":"US","website":null,"listings":[{"exchange":"Future Exchange","symbol":"A/B"}],"address":null,"future":true,"legal_name":"Example Inc.","aliases":[],"jurisdiction":{"country":"US","state":null},"status":"future-status","websites":[{"domain":"example.com","url":null}],"identifiers":[{"type":"registration","authority":"future:registry","value":"0000123"}],"incorporated":null,"addresses":[{"type":"future-role","street":null,"city":"Example City","state":null,"postal":null,"country":"US"}],"industries":[{"type":"future-scheme","code":"001","name":null}],"parent":null,"description":null,"logo":null,"socials":[],"founded":2006,"sources":[{"type":"website","url":"https://example.com/","fields":["founded"],"observed_at":"2026-09-23T17:35:06.956Z","updated_at":null,"future":true}]}"#;
+const SEARCH: &str = r#"{"companies":[{"id":"co_222222222222","name":"Example","country":"US","website":null,"listings":[{"exchange":"Future Exchange","symbol":"A/B"}],"address":null,"future":true,"match":{"field":"future-field","value":"0000123","type":"future-scheme","authority":null,"exchange":null,"future":true},"legal_name":"Example Inc.","aliases":[],"jurisdiction":{"country":"US","state":null},"status":"future-status","websites":[{"domain":"example.com","url":null}],"identifiers":[{"type":"registration","authority":"future:registry","value":"0000123"}],"incorporated":null,"addresses":[{"type":"future-role","street":null,"city":"Example City","state":null,"postal":null,"country":"US"}],"industries":[{"type":"future-scheme","code":"001","name":null}],"parent":null,"description":null,"logo":null,"socials":[],"founded":2006,"sources":[{"type":"website","url":"https://example.com/","fields":["founded"],"observed_at":"2026-09-23T17:35:06.956Z","updated_at":null,"future":true}]}],"next":"opaque+/="}"#;
 
 #[test]
 fn directory_fields_and_open_codes() {
@@ -11,7 +11,7 @@ fn directory_fields_and_open_codes() {
 	assert_eq!(deep.identifiers.unwrap()[0].value, "0000123");
 	assert_eq!(deep.status.as_deref(), Some("future-status"));
 	assert!(deep.socials.unwrap().is_empty());
-	assert_eq!(deep.founded.unwrap().precision, "year");
+	assert_eq!(deep.founded, Some(2006));
 	assert!(deep.sources.unwrap()[0].updated_at.is_none());
 	assert!(deep.jurisdiction.unwrap().state.is_none());
 	let search: CompanySearch = serde_json::from_str(SEARCH).unwrap();
@@ -46,11 +46,11 @@ fn omitted_empty_partial_nullable_deep_and_empty_search() {
 		assert!(value.founded.is_none());
 		assert!(value.employees.is_none());
 	}
-	let profile: CompanyProfile = serde_json::from_str(r#"{"id":"co_222222222222","name":"Example","listings":[],"socials":[],"sources":[],"founded":{"value":"spring 2006","precision":"season"}}"#).unwrap();
+	let profile: CompanyProfile = serde_json::from_str(r#"{"id":"co_222222222222","name":"Example","listings":[],"socials":[],"sources":[],"founded":2006}"#).unwrap();
 	let deep = profile.clone();
 	assert!(deep.socials.unwrap().is_empty());
 	assert!(deep.sources.unwrap().is_empty());
-	assert_eq!(deep.founded.unwrap().precision, "season");
+	assert_eq!(deep.founded, Some(2006));
 	let empty: CompanySearch = serde_json::from_str(r#"{"companies":[],"next":null}"#).unwrap();
 	assert!(empty.companies.is_empty());
 	assert!(empty.next.is_none());

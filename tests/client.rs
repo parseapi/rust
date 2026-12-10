@@ -133,7 +133,7 @@ async fn name_country_and_nullable_evidence() {
 	let old = client.name("Andrea").await.unwrap();
 	assert!(old.clone().gender.is_none());
 	assert!(old.clone().salutation.is_none());
-	assert_eq!(server.requests()[0].target, "/name/%E7%8E%8B?country=CN&deep=true");
+	assert_eq!(server.requests()[0].target, "/name/%E7%8E%8B?country=CN");
 	assert_eq!(server.requests()[1].target, "/name/Andrea");
 	let nullable: Name = serde_json::from_str(r#"{}"#).unwrap();
 	assert!(nullable.initials.is_none());
@@ -149,7 +149,7 @@ async fn name_formatting_locale_and_nullable_results() {
 	assert_eq!(detail.short.as_deref(), Some("R.J. Smith"));
 	assert_eq!(detail.directory.as_deref(), Some("Smith, Robert James"));
 	assert_eq!(detail.initials.as_deref(), Some("RJS"));
-	assert_eq!(server.requests()[0].target, "/name/Robert%20James%20Smith?country=US&deep=true&name_locale=en-GB");
+	assert_eq!(server.requests()[0].target, "/name/Robert%20James%20Smith?country=US&name_locale=en-GB");
 	for body in [r#"{"short":null,"directory":null,"initials":null}"#, r#"{"gender":null,"salutation":null}"#, r#"{}"#] {
 		let nullable: Name = serde_json::from_str(body).unwrap();
 		let detail = nullable.clone();
@@ -160,7 +160,7 @@ url_test!(url_ip_self, c => c.ip_self(None), "/ip");
 url_test!(
 	url_ip_deep,
 	c => c.ip("8.8.8.8", parseapi::IpOptions::default().deep(true)),
-	"/ip/8.8.8.8?deep=true"
+	"/ip/8.8.8.8"
 );
 url_test!(url_continent, c => c.continent("NA"), "/continent/NA");
 url_test!(
@@ -186,6 +186,9 @@ url_test!(
 	"/city/charlotte?state=NC"
 );
 url_test!(url_city_id, c => c.city_id("city_mb8mbqrkz8zb"), "/city/id/city_mb8mbqrkz8zb");
+url_test!(url_get_city, c => c.get_city("city_123"), "/city/id/city_123");
+url_test!(url_get_company, c => c.get_company("co_123"), "/company/id/co_123");
+
 url_test!(
 	url_city_search,
 	c => c.city_search("char", parseapi::CitySearchOptions::default().country("US").limit(10)),
@@ -224,7 +227,7 @@ url_test!(
 url_test!(
 	url_phone_encodes_plus,
 	c => c.phone("+14155552671", parseapi::PhoneOptions::default().deep(true)),
-	"/phone/%2B14155552671?deep=true"
+	"/phone/%2B14155552671"
 );
 url_test!(
 	url_carrier_encodes_plus,
@@ -240,7 +243,7 @@ url_test!(url_hlr, c => c.hlr("+447712345678", None), "/hlr/%2B447712345678");
 url_test!(url_domain, c => c.domain("example.com", None), "/domain/example.com");
 url_test!(url_asn, c => c.asn("AS13335"), "/asn/AS13335");
 url_test!(url_mx, c => c.mx("example.com"), "/mx/example.com");
-url_test!(url_useragent, c => c.useragent("TestUA/1.0", None), "/useragent");
+url_test!(url_useragent, c => c.useragent("TestUA/1.0", None), "/useragent?ua=TestUA%2F1.0");
 
 
 url_test!(url_language, c => c.language("en"), "/language/en");
@@ -268,12 +271,12 @@ url_test!(
 url_test!(
 	url_point_deep,
 	c => c.point(36.0726, -79.792, parseapi::PointOptions::default().deep(true)),
-	"/point?lat=36.0726&lon=-79.792&deep=true"
+	"/point?lat=36.0726&lon=-79.792"
 );
 url_test!(
 	url_weather,
 	c => c.weather(40.7128, -74.006, parseapi::WeatherOptions::default().deep(true)),
-	"/weather?lat=40.7128&lon=-74.006&deep=true"
+	"/weather?lat=40.7128&lon=-74.006"
 );
 url_test!(url_emoji, c => c.emoji("rocket"), "/emoji/rocket");
 url_test!(
@@ -289,21 +292,21 @@ async fn sends_key_and_user_agent() {
 	let _ = client.country("US").await;
 	let recorded = server.requests();
 	assert_eq!(recorded[0].headers["x-api-key"], "test_key_123");
-	assert_eq!(recorded[0].headers["x-api-version"], "2.2.0");
+	assert_eq!(recorded[0].headers["x-api-version"], "2.4.0");
 	let ua = &recorded[0].headers["user-agent"];
 	assert_eq!(ua, concat!("parseapi-rust/", env!("CARGO_PKG_VERSION")));
 }
 
 #[tokio::test]
-async fn useragent_overrides_ua_header() {
+async fn useragent_keeps_sdk_identity() {
 	let server = TestServer::start(vec![(200, "{}")]);
 	let client = server.client();
 	let _ = client.useragent("Mozilla/5.0 (Test)", None).await;
 	assert_eq!(
 		server.requests()[0].headers["user-agent"],
-		"Mozilla/5.0 (Test)"
+		concat!("parseapi-rust/", env!("CARGO_PKG_VERSION"))
 	);
-	assert_eq!(server.requests()[0].headers["x-api-version"], "2.2.0");
+	assert_eq!(server.requests()[0].headers["x-api-version"], "2.4.0");
 	assert_eq!(server.requests()[0].headers["x-api-key"], "test_key_123");
 }
 
@@ -326,8 +329,8 @@ async fn api_contract_pin_survives_retries_and_self_lookup() {
 	let requests = server.requests();
 	assert_eq!(requests.len(), 2);
 	for request in requests {
-		assert_eq!(request.target, "/ip?deep=true");
-		assert_eq!(request.headers["x-api-version"], "2.2.0");
+		assert_eq!(request.target, "/ip");
+		assert_eq!(request.headers["x-api-version"], "2.4.0");
 		assert!(!request.headers.contains_key("parse-version"));
 		assert_eq!(request.headers["x-api-key"], "test_key_123");
 		assert_eq!(request.headers["user-agent"], concat!("parseapi-rust/", env!("CARGO_PKG_VERSION")));
@@ -352,7 +355,7 @@ async fn api_version_errors_do_not_retry_or_fall_back() {
 			other => panic!("expected API error, got {other}"),
 		}
 		assert_eq!(server.requests().len(), 1);
-		assert_eq!(server.requests()[0].headers["x-api-version"], "2.2.0");
+		assert_eq!(server.requests()[0].headers["x-api-version"], "2.4.0");
 	}
 }
 
@@ -569,7 +572,7 @@ url_test!(
 url_test!(
 	url_timezone_at,
 	c => c.timezone_at(0.0, 180.0, parseapi::TimezoneAtOptions::default().at("2026-09-05T12:00:00Z")),
-	"/timezone?lat=0&lon=180&at=2026-09-05T12%3A00%3A00Z"
+	"/timezone?lat=0&lon=180&datetime=2026-09-05T12%3A00%3A00Z"
 );
 
 #[tokio::test]
@@ -611,11 +614,11 @@ async fn does_not_forward_key_on_redirect() {
 	);
 }
 
-url_test!(url_timezone_convert, c => c.timezone("America/New_York", TimezoneOptions::default().at("2026-09-05T15:00:00").to("Asia/Tokyo")), "/timezone/America%2FNew_York?at=2026-09-05T15%3A00%3A00&to=Asia%2FTokyo");
-url_test!(url_weather_history, c => c.weather(1.0,2.0,WeatherOptions::default().deep(true).date("2026-09-01")), "/weather?lat=1&lon=2&deep=true&date=2026-09-01");
-url_test!(url_address, c => c.address("123 Main St",AddressOptions::default().country("US").deep(true)), "/address/123%20Main%20St?country=US&deep=true");
+url_test!(url_timezone_convert, c => c.timezone("America/New_York", TimezoneOptions::default().at("2026-09-05T15:00:00").to("Asia/Tokyo")), "/timezone/America%2FNew_York?datetime=2026-09-05T15%3A00%3A00&to=Asia%2FTokyo");
+url_test!(url_weather_history, c => c.weather(1.0,2.0,WeatherOptions::default().deep(true).date("2026-09-01")), "/weather?lat=1&lon=2&date=2026-09-01");
+url_test!(url_address, c => c.address("123 Main St",AddressOptions::default().country("US").deep(true)), "/address/123%20Main%20St?country=US");
 url_test!(url_address_search, c => c.address_search("123 Main",AddressSearchOptions::default().country("US").postal("28202").city("Charlotte").state("NC").ip("8.8.8.8")), "/address?q=123+Main&country=US&postal=28202&city=Charlotte&state=NC&ip=8.8.8.8");
-url_test!(url_company, c => c.company("123456789",CompanyOptions::default().country("FR").deep(true)), "/company/123456789?country=FR&deep=true");
+url_test!(url_company, c => c.company("123456789",CompanyOptions::default().country("FR").deep(true)), "/company/123456789?country=FR");
 
 #[tokio::test]
 async fn metered_retry_defaults_and_explicit_override() {
@@ -700,8 +703,8 @@ fn complete_response_fields_preserve_unknown_values() {
 	assert_eq!(deep.hours.as_ref().unwrap()[0].feels_like, Some(22.0));
 	assert_eq!(deep.air.unwrap().aqi, Some(10.0));
 	assert_eq!(deep.history.unwrap().high, Some(24.0));
-	let zone:Timezone=serde_json::from_str(r#"{"timezone":"America/New_York","to":{"timezone":"Asia/Tokyo","at":"2026-09-06T04:00:00+09:00"}}"#).unwrap();
-	assert_eq!(zone.to.unwrap().at, "2026-09-06T04:00:00+09:00");
+	let zone:Timezone=serde_json::from_str(r#"{"timezone":"America/New_York","to":[{"timezone":"Asia/Tokyo","at":"2026-09-06T04:00:00+09:00"}]}"#).unwrap();
+	assert_eq!(zone.to.unwrap()[0].datetime, "2026-09-06T04:00:00+09:00");
 }
 
 #[test]
@@ -766,21 +769,21 @@ async fn dns_preserves_presentation_and_question() {
 	assert_eq!(calls[1].target, "/dns/example.com");
 }
 
-url_test!(url_time_compatible, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("compatible")), "/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible");
-url_test!(url_time_coordinates_compatible, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("compatible")), "/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible");
-url_test!(url_time_earlier, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("earlier")), "/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier");
-url_test!(url_time_coordinates_earlier, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("earlier")), "/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier");
-url_test!(url_time_later, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("later")), "/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later");
-url_test!(url_time_coordinates_later, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("later")), "/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later");
-url_test!(url_time_reject, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("reject")), "/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject");
-url_test!(url_time_coordinates_reject, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("reject")), "/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject");
+url_test!(url_time_compatible, c => c.time("America/New_York", TimeOptions::default().datetime("2026-11-01T01:30:00").to("UTC").disambiguation("compatible")), "/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible");
+url_test!(url_time_coordinates_compatible, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("compatible")), "/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible");
+url_test!(url_time_earlier, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("earlier")), "/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier");
+url_test!(url_time_coordinates_earlier, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("earlier")), "/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier");
+url_test!(url_time_later, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("later")), "/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later");
+url_test!(url_time_coordinates_later, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("later")), "/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later");
+url_test!(url_time_reject, c => c.time("America/New_York", TimeOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("reject")), "/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject");
+url_test!(url_time_coordinates_reject, c => c.time_at(40.71, -74.01, TimeAtOptions::default().at("2026-11-01T01:30:00").to("UTC").disambiguation("reject")), "/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject");
 url_test!(url_time_zones, c => c.time_zones(""), "/time/zones");
 url_test!(url_time_search, c => c.time_zones("Europe"), "/time/zones?q=Europe");
-url_test!(url_time_targets, c => c.time("UTC", TimeOptions::default().targets(["UTC", "Asia/Tokyo", "UTC"])), "/time/UTC?targets=UTC%2CAsia%2FTokyo%2CUTC");
-url_test!(url_time_coords, c => c.time_at(0.0, 0.0, TimeAtOptions::default().targets(["UTC", "Asia/Tokyo", "UTC"])), "/time?lat=0&lon=0&targets=UTC%2CAsia%2FTokyo%2CUTC");
+url_test!(url_time_targets, c => c.time("UTC", TimeOptions::default().targets(["UTC", "Asia/Tokyo", "UTC"])), "/time/UTC?to=UTC%2CAsia%2FTokyo%2CUTC");
+url_test!(url_time_coords, c => c.time_at(0.0, 0.0, TimeAtOptions::default().targets(["UTC", "Asia/Tokyo", "UTC"])), "/time?lat=0&lon=0&to=UTC%2CAsia%2FTokyo%2CUTC");
 url_test!(url_time_utc, c => c.time("", None), "/time");
-url_test!(url_time_conversion, c => c.time("America/New_York", TimeOptions::default().at("2026-09-05T15:00:00").to("Asia/Tokyo")), "/time/America%2FNew_York?at=2026-09-05T15%3A00%3A00&to=Asia%2FTokyo");
-url_test!(url_time_coordinates, c => c.time_at(0.0, 0.0, TimeAtOptions::default().at("1970-01-01T00:00:00Z").to("UTC")), "/time?lat=0&lon=0&at=1970-01-01T00%3A00%3A00Z&to=UTC");
+url_test!(url_time_conversion, c => c.time("America/New_York", TimeOptions::default().at("2026-09-05T15:00:00").to("Asia/Tokyo")), "/time/America%2FNew_York?datetime=2026-09-05T15%3A00%3A00&to=Asia%2FTokyo");
+url_test!(url_time_coordinates, c => c.time_at(0.0, 0.0, TimeAtOptions::default().at("1970-01-01T00:00:00Z").to("UTC")), "/time?lat=0&lon=0&datetime=1970-01-01T00%3A00%3A00Z&to=UTC");
 #[test]
 fn time_target_lists_preserve_unknown_empty_order_and_zero() {
  for body in [r#"{}"#, r#"{"targets":null}"#] { assert!(serde_json::from_str::<Time>(body).unwrap().targets.is_none()); }
@@ -806,11 +809,11 @@ fn time_keeps_epoch_zero_and_unknown() {
  let historical: Time = serde_json::from_str(r#"{"at":"1880-01-01T00:00:00-04:56:02","offset_seconds":-17762,"offset_minutes":-296}"#).unwrap();
  assert_eq!(historical.clone().offset_seconds, Some(-17762));
  assert_eq!(historical.clone().offset_minutes, Some(-296));
- let clock: Time = serde_json::from_str(r#"{"timezone":"UTC","at":"1970-01-01T00:00:00+00:00","unix":0,"to":{"timezone":"UTC","unix":0}}"#).unwrap();
+ let clock: Time = serde_json::from_str(r#"{"timezone":"UTC","at":"1970-01-01T00:00:00+00:00","unix":0,"to":[{"timezone":"UTC","unix":0}]}"#).unwrap();
  assert_eq!(clock.unix, Some(0));
- assert_eq!(clock.to.unwrap().unix, Some(0));
+ assert_eq!(clock.to.unwrap()[0].unix, Some(0));
  let unknown: Time = serde_json::from_str(r#"{"timezone":null,"at":null,"unix":null,"to":null}"#).unwrap();
- assert_eq!(unknown.at, None);
+ assert_eq!(unknown.datetime, None);
  assert_eq!(unknown.unix, None);
  assert!(unknown.to.is_none());
 }
@@ -836,7 +839,7 @@ fn naics_exclusions_and_match_preserve_older_responses() {
  assert_eq!(evidence.corrections[0].to, "software");
 }
 
-url_test!(url_card_deep, c => c.card_with_options("51", parseapi::CardOptions::default().deep(true)), "/card/51?deep=true");
+url_test!(url_card_deep, c => c.card_with_options("51", parseapi::CardOptions::default().deep(true)), "/card/51");
 url_test!(url_card, c => c.card("001234"), "/card/001234");
 url_test!(url_card_separators, c => c.card("00 1234-56"), "/card/00%201234-56");
 
@@ -865,7 +868,7 @@ async fn adp_country_with_options_option() {
  let client=server.client();
  let _=client.country_with_options("US", CountryOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_state_option() {
@@ -873,7 +876,7 @@ async fn adp_state_option() {
  let client=server.client();
  let _=client.state("NC", StateOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_state_districts_option() {
@@ -881,7 +884,7 @@ async fn adp_state_districts_option() {
  let client=server.client();
  let _=client.state_districts("NC", StateDistrictsOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_district_option() {
@@ -889,7 +892,7 @@ async fn adp_district_option() {
  let client=server.client();
  let _=client.county("37081", DistrictOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_city_option() {
@@ -897,7 +900,7 @@ async fn adp_city_option() {
  let client=server.client();
  let _=client.city("Charlotte", CityOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_city_id_with_options_option() {
@@ -905,7 +908,7 @@ async fn adp_city_id_with_options_option() {
  let client=server.client();
  let _=client.city_id_with_options("city_123", CityIdOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_city_search_option() {
@@ -913,7 +916,7 @@ async fn adp_city_search_option() {
  let client=server.client();
  let _=client.city_search("char", CitySearchOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_city_nearest_with_options_option() {
@@ -921,7 +924,7 @@ async fn adp_city_nearest_with_options_option() {
  let client=server.client();
  let _=client.city_nearest_with_options(0.0, 0.0, CityNearestOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_city_nearby_option() {
@@ -929,7 +932,7 @@ async fn adp_city_nearby_option() {
  let client=server.client();
  let _=client.city_nearby("Charlotte", CityNearbyOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_postal_option() {
@@ -937,7 +940,7 @@ async fn adp_postal_option() {
  let client=server.client();
  let _=client.postal("28202", PostalOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_postal_nearby_option() {
@@ -945,7 +948,7 @@ async fn adp_postal_nearby_option() {
  let client=server.client();
  let _=client.postal_nearby("28202", PostalNearbyOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_postal_distance_option() {
@@ -953,7 +956,7 @@ async fn adp_postal_distance_option() {
  let client=server.client();
  let _=client.postal_distance("28202", "10001", PostalDistanceOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 
 #[tokio::test]
@@ -962,7 +965,7 @@ async fn adp_carrier_option() {
  let client=server.client();
  let _=client.carrier("+14155552671", CarrierOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_hlr_option() {
@@ -970,7 +973,7 @@ async fn adp_hlr_option() {
  let client=server.client();
  let _=client.hlr("+14155552671", HlrOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_industry_with_options_option() {
@@ -978,7 +981,7 @@ async fn adp_industry_with_options_option() {
  let client=server.client();
  let _=client.industry_with_options("541511", IndustryOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_industry_search_option() {
@@ -986,7 +989,7 @@ async fn adp_industry_search_option() {
  let client=server.client();
  let _=client.industry_search("software", IndustrySearchOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_language_with_options_option() {
@@ -994,7 +997,7 @@ async fn adp_language_with_options_option() {
  let client=server.client();
  let _=client.language_with_options("en", LanguageOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_name_with_options_option() {
@@ -1002,7 +1005,7 @@ async fn adp_name_with_options_option() {
  let client=server.client();
  let _=client.name_with_options("Andrea", NameOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_time_option() {
@@ -1010,7 +1013,7 @@ async fn adp_time_option() {
  let client=server.client();
  let _=client.time("UTC", TimeOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_time_at_option() {
@@ -1018,7 +1021,7 @@ async fn adp_time_at_option() {
  let client=server.client();
  let _=client.time_at(0.0, 0.0, TimeAtOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_timezone_option() {
@@ -1026,7 +1029,7 @@ async fn adp_timezone_option() {
  let client=server.client();
  let _=client.timezone("UTC", TimezoneOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_timezone_at_option() {
@@ -1034,7 +1037,7 @@ async fn adp_timezone_at_option() {
  let client=server.client();
  let _=client.timezone_at(0.0, 0.0, TimezoneAtOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_date_option() {
@@ -1042,7 +1045,7 @@ async fn adp_date_option() {
  let client=server.client();
  let _=client.date("1970-01-01", DateOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_date_today_option() {
@@ -1050,7 +1053,7 @@ async fn adp_date_today_option() {
  let client=server.client();
  let _=client.date_today(DateTodayOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_emoji_with_options_option() {
@@ -1058,7 +1061,7 @@ async fn adp_emoji_with_options_option() {
  let client=server.client();
  let _=client.emoji_with_options("😀", EmojiOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 #[tokio::test]
 async fn adp_emoji_search_option() {
@@ -1066,7 +1069,7 @@ async fn adp_emoji_search_option() {
  let client=server.client();
  let _=client.emoji_search("smile", EmojiSearchOptions::default().deep(true)).await;
  assert_eq!(server.requests().len(),1);
- assert!(server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair=="deep=true"));
+ assert!(!server.requests()[0].target.split('?').nth(1).unwrap_or("").split('&').any(|pair| pair.starts_with("deep=")));
 }
 
 
@@ -1096,36 +1099,36 @@ macro_rules! language_request_test {
   }
  };
 }
-language_request_test!(language_ip, c => c.ip("8.8.8.8", IpOptions::default().deep(true).lang("fr-CA")), c.ip("8.8.8.8", IpOptions::default().deep(true)), "/ip/8.8.8.8", "deep=true");
-language_request_test!(language_ip_self, c => c.ip_self(IpSelfOptions::default().deep(true).lang("fr-CA")), c.ip_self(IpSelfOptions::default().deep(true)), "/ip", "deep=true");
+language_request_test!(language_ip, c => c.ip("8.8.8.8", IpOptions::default().deep(true).lang("fr-CA")), c.ip("8.8.8.8", IpOptions::default().deep(true)), "/ip/8.8.8.8", "");
+language_request_test!(language_ip_self, c => c.ip_self(IpSelfOptions::default().deep(true).lang("fr-CA")), c.ip_self(IpSelfOptions::default().deep(true)), "/ip", "");
 language_request_test!(language_continent, c => c.continent_with_options("EU", ContinentOptions::default().lang("fr-CA")), c.continent("EU"), "/continent/EU", "");
 language_request_test!(language_continent_countries, c => c.continent_countries_with_options("EU", ContinentCountriesOptions::default().lang("fr-CA")), c.continent_countries("EU"), "/continent/EU/countries", "");
 
-language_request_test!(language_country, c => c.country_with_options("DE", CountryOptions::default().deep(true).lang("fr-CA")), c.country_with_options("DE", CountryOptions::default().deep(true)), "/country/DE", "deep=true");
+language_request_test!(language_country, c => c.country_with_options("DE", CountryOptions::default().deep(true).lang("fr-CA")), c.country_with_options("DE", CountryOptions::default().deep(true)), "/country/DE", "");
 language_request_test!(language_country_states, c => c.country_states_with_options("DE", CountryStatesOptions::default().lang("fr-CA")), c.country_states("DE"), "/country/DE/states", "");
 language_request_test!(language_state, c => c.state("CA", StateOptions::default().country("US").lang("fr-CA")), c.state("CA", StateOptions::default().country("US")), "/state/CA", "country=US");
-language_request_test!(language_state_districts, c => c.state_districts("CA", StateDistrictsOptions::default().country("US").deep(true).lang("fr-CA")), c.state_districts("CA", StateDistrictsOptions::default().country("US").deep(true)), "/state/CA/counties", "country=US&deep=true");
+language_request_test!(language_state_districts, c => c.state_districts("CA", StateDistrictsOptions::default().country("US").deep(true).lang("fr-CA")), c.state_districts("CA", StateDistrictsOptions::default().country("US").deep(true)), "/state/CA/counties", "country=US");
 language_request_test!(language_district, c => c.county("37081", DistrictOptions::default().country("US").state("NC").lang("fr-CA")), c.county("37081", DistrictOptions::default().country("US").state("NC")), "/county/37081", "country=US&state=NC");
 language_request_test!(language_city, c => c.city("München", CityOptions::default().country("DE").lang("fr-CA")), c.city("München", CityOptions::default().country("DE")), "/city/M%C3%BCnchen", "country=DE");
-language_request_test!(language_city_id, c => c.city_id_with_options("city_fixture", CityIdOptions::default().deep(true).lang("fr-CA")), c.city_id_with_options("city_fixture", CityIdOptions::default().deep(true)), "/city/id/city_fixture", "deep=true");
+language_request_test!(language_city_id, c => c.city_id_with_options("city_fixture", CityIdOptions::default().deep(true).lang("fr-CA")), c.city_id_with_options("city_fixture", CityIdOptions::default().deep(true)), "/city/id/city_fixture", "");
 language_request_test!(language_city_search, c => c.city_search("Mün", CitySearchOptions::default().limit(2).lang("fr-CA")), c.city_search("Mün", CitySearchOptions::default().limit(2)), "/city", "limit=2&q=M%C3%BCn");
 language_request_test!(language_city_nearest, c => c.city_nearest_with_options(0.0, 0.0, CityNearestOptions::default().lang("fr-CA")), c.city_nearest_with_options(0.0, 0.0, CityNearestOptions::default()), "/city", "lat=0&lon=0");
 language_request_test!(language_city_nearby, c => c.city_nearby("München", CityNearbyOptions::default().radius(8.0).unit("km").lang("fr-CA")), c.city_nearby("München", CityNearbyOptions::default().radius(8.0).unit("km")), "/city/M%C3%BCnchen/nearby", "radius=8&unit=km");
 language_request_test!(language_postal, c => c.postal("SW1A 1AA", PostalOptions::default().country("GB").lang("fr-CA")), c.postal("SW1A 1AA", PostalOptions::default().country("GB")), "/postal/SW1A%201AA", "country=GB");
 language_request_test!(language_postal_nearby, c => c.postal_nearby("28202", PostalNearbyOptions::default().country("US").radius(8.0).lang("fr-CA")), c.postal_nearby("28202", PostalNearbyOptions::default().country("US").radius(8.0)), "/postal/28202/nearby", "country=US&radius=8");
 language_request_test!(language_postal_distance, c => c.postal_distance("28202", "10001", PostalDistanceOptions::default().country("US").lang("fr-CA")), c.postal_distance("28202", "10001", PostalDistanceOptions::default().country("US")), "/postal/28202/distance/10001", "country=US");
-language_request_test!(language_company, c => c.company("732829320", CompanyOptions::default().country("FR").deep(true).lang("fr-CA")), c.company("732829320", CompanyOptions::default().country("FR").deep(true)), "/company/732829320", "country=FR&deep=true");
+language_request_test!(language_company, c => c.company("732829320", CompanyOptions::default().country("FR").deep(true).lang("fr-CA")), c.company("732829320", CompanyOptions::default().country("FR").deep(true)), "/company/732829320", "country=FR");
 
 language_request_test!(language_asn, c => c.asn_with_options("AS13335", AsnOptions::default().lang("fr-CA")), c.asn("AS13335"), "/asn/AS13335", "");
 language_request_test!(language_language, c => c.language_with_options("ja", LanguageOptions::default().lang("fr-CA")), c.language_with_options("ja", LanguageOptions::default()), "/language/ja", "");
-language_request_test!(language_time, c => c.time("America/New_York", TimeOptions::default().at("2026-01-01T12:00").to("UTC").deep(true).lang("fr-CA")), c.time("America/New_York", TimeOptions::default().at("2026-01-01T12:00").to("UTC").deep(true)), "/time/America%2FNew_York", "at=2026-01-01T12%3A00&deep=true&to=UTC");
-language_request_test!(language_time_at, c => c.time_at(0.0, 0.0, TimeAtOptions::default().at("2026-01-01T12:00Z").lang("fr-CA")), c.time_at(0.0, 0.0, TimeAtOptions::default().at("2026-01-01T12:00Z")), "/time", "at=2026-01-01T12%3A00Z&lat=0&lon=0");
-language_request_test!(language_timezone, c => c.timezone("UTC", TimezoneOptions::default().deep(true).lang("fr-CA")), c.timezone("UTC", TimezoneOptions::default().deep(true)), "/timezone/UTC", "deep=true");
-language_request_test!(language_timezone_at, c => c.timezone_at(0.0, 0.0, TimezoneAtOptions::default().deep(true).lang("fr-CA")), c.timezone_at(0.0, 0.0, TimezoneAtOptions::default().deep(true)), "/timezone", "deep=true&lat=0&lon=0");
-language_request_test!(language_date, c => c.date("03/04/2026", DateOptions::default().format("dmy").to("2026-05-01").deep(true).lang("fr-CA")), c.date("03/04/2026", DateOptions::default().format("dmy").to("2026-05-01").deep(true)), "/date/03%2F04%2F2026", "deep=true&format=dmy&to=2026-05-01");
+language_request_test!(language_time, c => c.time("America/New_York", TimeOptions::default().at("2026-01-01T12:00").to("UTC").deep(true).lang("fr-CA")), c.time("America/New_York", TimeOptions::default().at("2026-01-01T12:00").to("UTC").deep(true)), "/time/America%2FNew_York", "datetime=2026-01-01T12%3A00&to=UTC");
+language_request_test!(language_time_at, c => c.time_at(0.0, 0.0, TimeAtOptions::default().at("2026-01-01T12:00Z").lang("fr-CA")), c.time_at(0.0, 0.0, TimeAtOptions::default().at("2026-01-01T12:00Z")), "/time", "datetime=2026-01-01T12%3A00Z&lat=0&lon=0");
+language_request_test!(language_timezone, c => c.timezone("UTC", TimezoneOptions::default().deep(true).lang("fr-CA")), c.timezone("UTC", TimezoneOptions::default().deep(true)), "/timezone/UTC", "");
+language_request_test!(language_timezone_at, c => c.timezone_at(0.0, 0.0, TimezoneAtOptions::default().deep(true).lang("fr-CA")), c.timezone_at(0.0, 0.0, TimezoneAtOptions::default().deep(true)), "/timezone", "lat=0&lon=0");
+language_request_test!(language_date, c => c.date("03/04/2026", DateOptions::default().format("dmy").to("2026-05-01").deep(true).lang("fr-CA")), c.date("03/04/2026", DateOptions::default().format("dmy").to("2026-05-01").deep(true)), "/date/03%2F04%2F2026", "format=dmy&to=2026-05-01");
 language_request_test!(language_date_today, c => c.date_today(DateTodayOptions::default().to("2026-05-01").lang("fr-CA")), c.date_today(DateTodayOptions::default().to("2026-05-01")), "/date", "to=2026-05-01");
-language_request_test!(language_point, c => c.point(0.0, 0.0, PointOptions::default().deep(true).lang("fr-CA")), c.point(0.0, 0.0, PointOptions::default().deep(true)), "/point", "deep=true&lat=0&lon=0");
-language_request_test!(language_emoji, c => c.emoji_with_options("😀", EmojiOptions::default().deep(true).lang("fr-CA")), c.emoji_with_options("😀", EmojiOptions::default().deep(true)), "/emoji/%F0%9F%98%80", "deep=true");
+language_request_test!(language_point, c => c.point(0.0, 0.0, PointOptions::default().deep(true).lang("fr-CA")), c.point(0.0, 0.0, PointOptions::default().deep(true)), "/point", "lat=0&lon=0");
+language_request_test!(language_emoji, c => c.emoji_with_options("😀", EmojiOptions::default().deep(true).lang("fr-CA")), c.emoji_with_options("😀", EmojiOptions::default().deep(true)), "/emoji/%F0%9F%98%80", "");
 language_request_test!(language_emoji_search, c => c.emoji_search("visage", EmojiSearchOptions::default().limit(2).lang("fr-CA")), c.emoji_search("visage", EmojiSearchOptions::default().limit(2)), "/emoji", "limit=2&q=visage");
 
 #[tokio::test]
@@ -1138,7 +1141,7 @@ async fn language_preserves_native_null_and_date_input() {
  let client = server.client();
  let country = client.country_with_options("DE", CountryOptions::default().lang("fr")).await.unwrap();
  assert_eq!(country.country, "DE");
- assert_eq!(country.name, "Allemagne");
+ assert_eq!(country.name.as_deref(), Some("Allemagne"));
  assert_eq!(country.name_local.as_deref(), Some("Deutschland"));
  assert!(country.currency_name.is_none() && country.population.is_none());
  client.date("03/04/2026", DateOptions::default().format("dmy").lang("en-US")).await.unwrap();
@@ -1161,8 +1164,8 @@ async fn stack_preserves_site_inventory_and_request_options() {
   let server = TestServer::start(vec![(200, body), (200, body)]);
   let client = server.client();
   let result = client.stack_with_options("bücher.example", StackOptions::default().deep(true).pretty(true)).await.unwrap();
-  assert_eq!(server.requests()[0].target, "/stack/b%C3%BCcher.example?deep=true&pretty=true");
-  assert_eq!(server.requests()[0].headers.get("x-api-version").unwrap(), "2.2.0");
+  assert_eq!(server.requests()[0].target, "/stack/b%C3%BCcher.example?pretty=true");
+  assert_eq!(server.requests()[0].headers.get("x-api-version").unwrap(), "2.4.0");
   if i == 0 || i == 3 { assert!(result.cms.is_none() && result.servers.is_none());  }
   else if i != 2 { assert!(result.cms.as_ref().unwrap().is_empty() && result.servers.as_ref().unwrap().is_empty()); }
   for group in [&result.ecommerce, &result.analytics, &result.chat, &result.payments, &result.hosting] {
@@ -1298,9 +1301,9 @@ async fn emoji_catalog_and_private_text_body() {
 	assert_eq!(calls[2].target, "/emoji?offset=2&include_skin_tones=false");
 	assert_eq!(calls[3].target, "/emoji/categories");
 	assert_eq!(calls[4].method, "GET");
-	assert_eq!(calls[4].target, "/emoji/parse?lang=fr&deep=true&text=x+%F0%9F%91%8D%F0%9F%8F%BF+%F0%9F%91%8D%F0%9F%8F%BF");
+	assert_eq!(calls[4].target, "/emoji/parse?lang=fr&text=x+%F0%9F%91%8D%F0%9F%8F%BF+%F0%9F%91%8D%F0%9F%8F%BF");
 	assert!(calls[4].body.is_empty());
-	assert_eq!(calls[4].headers.get("x-api-version").map(String::as_str),Some("2.2.0"));
+	assert_eq!(calls[4].headers.get("x-api-version").map(String::as_str),Some("2.4.0"));
 }
 
 #[tokio::test]
@@ -1353,13 +1356,13 @@ async fn county_contract_and_published_method_aliases() {
  let server=TestServer::start(vec![(200,r#"{"county":"08031","name":"Denver County","country":"US","population":0}"#),(200,r#"{"state":"CO","country":"US","counties":[{"county":"08031","name":"Denver County"}]}"#),(200,r#"{"county":"75","name":"Paris","country":"FR","type":"department"}"#)]);
  let client=server.client();
  let result=client.county("Denver County",CountyOptions::default().country("US").state("CO").deep(true)).await.unwrap();
- assert_eq!(result.county,"08031");assert_eq!(result.population,Some(0));
+ assert_eq!(result.county.as_deref(),Some("08031"));assert_eq!(result.population,Some(0));
  let list=client.state_counties("CO",StateCountiesOptions::default().country("US")).await.unwrap();
- assert_eq!(list.counties[0].county,"08031");
- let old=client.district("75",DistrictOptions::default().country("FR")).await.unwrap();assert_eq!(old.county,"75");
+ assert_eq!(list.counties[0].county.as_deref(),Some("08031"));
+ let old=client.district("75",DistrictOptions::default().country("FR")).await.unwrap();assert_eq!(old.county.as_deref(),Some("75"));
  let requests=server.requests();assert_eq!(requests.len(),3);
- assert_eq!(requests[0].target,"/county/Denver%20County?country=US&state=CO&deep=true");assert_eq!(requests[1].target,"/state/CO/counties?country=US");assert_eq!(requests[2].target,"/county/75?country=FR");
- assert!(requests.iter().all(|r|r.headers.get("x-api-version").map(String::as_str)==Some("2.2.0")));
+ assert_eq!(requests[0].target,"/county/Denver%20County?country=US&state=CO");assert_eq!(requests[1].target,"/state/CO/counties?country=US");assert_eq!(requests[2].target,"/county/75?country=FR");
+ assert!(requests.iter().all(|r|r.headers.get("x-api-version").map(String::as_str)==Some("2.4.0")));
 }
 
 

@@ -58,7 +58,8 @@ pub struct Ip {
 	pub country: Option<String>,
 	pub country_name: Option<String>,
 	pub continent: Option<String>,
-	pub asn: Option<String>,
+	#[serde(default, deserialize_with = "ip_asn")]
+	pub asn: Option<u32>,
 	pub asn_name: Option<String>,
 	pub state: Option<String>,
 	pub city: Option<String>,
@@ -81,19 +82,19 @@ pub struct Ip {
 #[non_exhaustive]
 pub struct Continent {
 	pub continent: String,
-	pub name: String,
-	pub region: String,
-	pub subregion: String,
+	pub name: Option<String>,
+	pub region: Option<String>,
+	pub subregion: Option<String>,
 	pub population: Option<i64>,
 	pub area: Option<f64>,
-	pub emoji: String,
+	pub emoji: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct ContinentCountryItem {
- pub country: String,
- pub name: String,
+ pub country: Option<String>,
+ pub name: Option<String>,
  pub flag: Option<String>,
  /// Legacy source adapter for the flag emoji.
  pub emoji: Option<String>,
@@ -102,7 +103,7 @@ pub struct ContinentCountryItem {
 impl<'de> Deserialize<'de> for ContinentCountryItem {
  fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self,D::Error> {
   #[derive(Default,Deserialize)] #[serde(default)]
-  struct Wire { country:String, name:String, flag:Option<String>, calling_code:Option<String> }
+  struct Wire { country:Option<String>, name:Option<String>, flag:Option<String>, calling_code:Option<String> }
   let mut value=serde_json::Value::deserialize(decoder)?;
   country_shape_alias(&mut value,"flag","emoji");
   let wire:Wire=serde_json::from_value(value).map_err(serde::de::Error::custom)?;
@@ -160,16 +161,16 @@ fn country_tax_shape(value:&mut serde_json::Value) {
 #[non_exhaustive]
 pub struct Country {
  pub country: String,
- pub name: String,
+ pub name: Option<String>,
  pub name_local: Option<String>,
- pub continent: String,
+ pub continent: Option<String>,
  pub currency: Option<String>,
  pub currency_name: Option<String>,
  pub currency_symbol: Option<String>,
  pub flag: Option<String>,
  pub calling_code: Option<String>,
 
- pub languages: Vec<String>,
+ pub languages: Option<Vec<String>>,
 
  pub timezones: Option<Vec<String>>,
 
@@ -230,16 +231,16 @@ impl<'de> Deserialize<'de> for Country {
   #[serde(default)]
   struct Wire {
  country: String,
- name: String,
+ name: Option<String>,
  name_local: Option<String>,
- continent: String,
+ continent: Option<String>,
  currency: Option<String>,
  currency_name: Option<String>,
  currency_symbol: Option<String>,
  flag: Option<String>,
  calling_code: Option<String>,
  #[serde(default, deserialize_with = "null_default")]
- languages: Vec<String>,
+ languages: Option<Vec<String>>,
 
  timezones: Option<Vec<String>>,
  #[serde(rename = "iso_alpha3")]
@@ -306,8 +307,8 @@ numeric: Option<i32>,
 #[serde(default)]
 #[non_exhaustive]
 pub struct CountryStateItem {
-	pub state: String,
-	pub name: String,
+	pub state: Option<String>,
+	pub name: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
 }
@@ -334,15 +335,15 @@ pub struct StateCapital {
 #[non_exhaustive]
 pub struct State {
 	pub state: String,
-	pub name: String,
+	pub name: Option<String>,
 	pub name_local: Option<String>,
 	pub kind: Option<String>,
-	pub country: String,
+	pub country: Option<String>,
 	pub country_name: Option<String>,
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
 
- pub timezones: Vec<String>,
+ pub timezones: Option<Vec<String>>,
 
  pub iso_code: Option<String>,
  /// Legacy native read adapter. New code should read iso_code.
@@ -363,15 +364,15 @@ impl<'de> Deserialize<'de> for State {
   #[serde(default)]
   struct Wire {
 	state: String,
-	name: String,
+	name: Option<String>,
 	name_local: Option<String>,
 	kind: Option<String>,
-	country: String,
+	country: Option<String>,
 	country_name: Option<String>,
 	latitude: Option<f64>,
 	longitude: Option<f64>,
 	#[serde(default, deserialize_with = "null_default")]
- timezones: Vec<String>,
+ timezones: Option<Vec<String>>,
  iso_code: Option<String>,
 	fips: Option<String>,
 	area_codes: Option<Vec<String>>,
@@ -399,9 +400,9 @@ impl<'de> Deserialize<'de> for State {
 #[non_exhaustive]
 pub struct StateCountyItem {
 	#[serde(alias = "district")]
-	pub county: String,
+	pub county: Option<String>,
 	pub iso_code: Option<String>,
-	pub name: String,
+	pub name: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
 	pub population: Option<i64>,
@@ -415,7 +416,7 @@ pub struct StateCountyItem {
 pub struct StateCounties {
 	pub state: String,
 	pub state_name: Option<String>,
-	pub country: String,
+	pub country: Option<String>,
 	pub country_name: Option<String>,
 	#[serde(default, deserialize_with = "null_default")]
 	#[serde(alias = "districts")]
@@ -427,19 +428,19 @@ pub struct StateCounties {
 #[non_exhaustive]
 pub struct County {
 	#[serde(alias = "district")]
-	pub county: String,
+	pub county: Option<String>,
 	pub iso_code: Option<String>,
-	pub name: String,
+	pub name: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
 	pub state: Option<String>,
 	pub state_name: Option<String>,
-	pub country: String,
+	pub country: Option<String>,
 	pub country_name: Option<String>,
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
 	#[serde(default, deserialize_with = "null_default")]
-	pub timezones: Vec<String>,
+	pub timezones: Option<Vec<String>>,
 	pub population: Option<i64>,
 	#[serde(skip)]
 	pub population_period: Option<String>,
@@ -457,7 +458,7 @@ pub struct City {
 	pub name_romanized: Option<String>,
 	pub romanization_language: Option<String>,
 	pub r#match: Option<CityMatch>,
-	pub name: String,
+	pub name: Option<String>,
 	pub name_local: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
@@ -467,13 +468,13 @@ pub struct City {
 	pub county: Option<String>,
 	#[serde(alias = "district_name")]
 	pub county_name: Option<String>,
-	pub country: String,
+	pub country: Option<String>,
 	pub country_name: Option<String>,
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
 	pub timezone: Option<String>,
 	/// Minted parse id (`city_` + 12 chars). Stable pin via `/city/id/{id}`.
-	pub id: String,
+	pub id: Option<String>,
 
 	/// Present when hierarchy is requested; missing and null remain unknown.
 	pub grain: Option<String>,
@@ -489,6 +490,7 @@ pub struct City {
 	pub area: Option<f64>,
 	pub land_area: Option<f64>,
 	pub water_area: Option<f64>,
+	pub level: Option<String>,
 }
 
 /// A [`City`] plus the distance from the query point.
@@ -507,25 +509,31 @@ pub struct CityNearest {
 #[non_exhaustive]
 pub struct CitySearch {
 	pub q: String,
+	pub r#match: Option<String>,
 	pub country: Option<String>,
 	pub state: Option<String>,
 	#[serde(default, deserialize_with = "null_default")]
 	pub cities: Vec<City>,
 	pub next_cursor: Option<String>,
+	pub next: Option<String>,
+	pub level: Option<String>,
+	pub r#type: Option<String>,
+	pub aliases: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct CityNearby {
-	pub city: String,
+	pub city: Option<String>,
 	pub state: Option<String>,
-	pub country: String,
+	pub country: Option<String>,
 	pub radius: f64,
 	pub unit: String,
 	#[serde(default, deserialize_with = "null_default")]
 	pub nearby: Vec<CityNearest>,
 	pub next_cursor: Option<String>,
+	pub next: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -816,6 +824,8 @@ pub struct Hlr {
 	pub original_network: Option<String>,
 	pub mcc: Option<String>,
 	pub mnc: Option<String>,
+	pub assigned: Option<bool>,
+	pub reachable: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -860,8 +870,7 @@ pub struct DomainRegistration {
 	pub updated: Option<String>,
 	pub expires: Option<String>,
 	pub registrar: Option<String>,
-	#[serde(default, deserialize_with = "null_default")]
-	pub status: Vec<String>,
+	pub status: Option<Vec<String>>,
 	/// None means signing evidence is unknown.
 	pub dnssec: Option<bool>,
 }
@@ -881,6 +890,7 @@ pub struct Domain {
 	/// Some(true) means unregistered, Some(false) registered, None unknown.
 	pub available: Option<bool>,
 	pub registration: Option<DomainRegistration>,
+	pub registered: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -953,7 +963,23 @@ pub struct Mx {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 #[non_exhaustive]
+pub struct UseragentClient {
+	pub name: Option<String>,
+	#[serde(rename = "type")]
+	pub kind: Option<String>,
+	pub version: Option<String>,
+	pub category: Option<String>,
+	pub vendor: Option<String>,
+	pub url: Option<String>,
+	pub engine: Option<UseragentEngineDeep>,
+	pub brands: Vec<UseragentBrowserBrand>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+#[non_exhaustive]
 pub struct UseragentDeviceDeep {
+	pub architecture: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
 	pub brand: Option<String>,
@@ -1016,6 +1042,7 @@ pub struct UseragentDeep {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Useragent {
+	pub client: Option<UseragentClient>,
 	pub useragent: String,
 	pub device: Option<UseragentDeviceDeep>,
 	pub os: Option<UseragentOsDeep>,
@@ -1034,7 +1061,7 @@ pub struct Useragent {
 #[non_exhaustive]
 pub struct Language {
 	pub language: String,
-	pub name: String,
+	pub name: Option<String>,
 	pub name_local: Option<String>,
 	pub script: Option<String>,
 	pub direction: String,
@@ -1049,7 +1076,7 @@ impl<'de> Deserialize<'de> for Language {
   #[serde(default)]
   struct Wire {
 	language: String,
-	name: String,
+	name: Option<String>,
 	name_local: Option<String>,
 	script: Option<String>,
 	direction: String,
@@ -1094,10 +1121,11 @@ pub struct Name {
 #[serde(default)]
 #[non_exhaustive]
 pub struct TimezoneNextDst {
-	pub at: String,
+	#[serde(alias = "at")]
+	pub datetime: String,
 	pub dst: bool,
 	pub offset: String,
-	pub abbreviation: String,
+	pub abbreviation: Option<String>,
 }
 
 /// Local clock and timezone facts. Missing clock fields remain unknown.
@@ -1110,7 +1138,8 @@ pub type Time = Timezone;
 pub struct TimeZones {
 	pub timezone_database_version: String,
 	pub timezones: Option<Vec<String>>,
-	pub at: Option<String>,
+	#[serde(alias = "at")]
+	pub datetime: Option<String>,
 	pub zones: Option<Vec<TimeZoneEntry>>,
 }
 
@@ -1125,9 +1154,11 @@ pub struct Timezone {
 	pub dst: Option<bool>,
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
-	pub at: Option<String>,
+	#[serde(alias = "at")]
+	pub datetime: Option<String>,
 	pub unix: Option<i64>,
-	pub to: Option<TimezoneConversionTarget>,
+	#[serde(default, deserialize_with = "time_destinations")]
+	pub to: Option<Vec<TimezoneConversionTarget>>,
 	pub targets: Option<Vec<TimezoneConversionTarget>>,
 	pub standard_offset: Option<String>,
 	pub standard_offset_seconds: Option<i32>,
@@ -1175,8 +1206,7 @@ pub struct Holiday {
 	/// "public" for an official day off, "observance" for cultural days.
 	#[serde(rename = "type")]
 	pub kind: String,
-	#[serde(default, deserialize_with = "null_default")]
-	pub regions: Vec<String>,
+	pub regions: Option<Vec<String>>,
 	pub substitute: bool,
 }
 
@@ -1188,6 +1218,7 @@ pub struct HolidayYear {
 	pub year: i32,
 	#[serde(default, deserialize_with = "null_default")]
 	pub holidays: Vec<Holiday>,
+	pub month: Option<i32>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -1197,6 +1228,8 @@ pub struct HolidayDate {
 	pub country: String,
 	pub date: String,
 	pub holiday: Option<Holiday>,
+	pub holidays: Vec<Holiday>,
+	pub completeness: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -1453,7 +1486,7 @@ pub struct EmojiSkin {
 #[non_exhaustive]
 pub struct Emoji {
 	pub emoji: String,
-	pub name: String,
+	pub name: Option<String>,
 	#[serde(default, deserialize_with = "null_default")]
 	pub shortcodes: Vec<String>,
 	pub category: Option<String>,
@@ -1478,6 +1511,7 @@ pub struct EmojiSearch {
 	pub q: String,
 	#[serde(default, deserialize_with = "null_default")]
 	pub emojis: Vec<Emoji>,
+	pub next: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -1488,7 +1522,8 @@ pub struct TimezoneConversionTarget {
 	pub abbreviation: Option<String>,
 	pub offset: String,
 	pub dst: bool,
-	pub at: String,
+	#[serde(alias = "at")]
+	pub datetime: String,
 	pub unix: Option<i64>,
 	pub name: Option<String>,
 	pub offset_seconds: Option<i32>,
@@ -1547,6 +1582,7 @@ pub struct Address {
 	pub country_name: Option<String>,
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
+	pub electoral: Option<PointElectoral>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -1701,6 +1737,7 @@ pub struct NaicsSearch {
 	pub country: String,
 	#[serde(default, deserialize_with = "null_default")]
 	pub results: Vec<NaicsSearchResult>,
+	pub industries: Vec<NaicsSearchResult>,
 }
 
 
@@ -2500,7 +2537,7 @@ pub struct CompanyProfileDeep {
 	pub socials: Option<Vec<String>>,
 	pub phones: Option<Vec<CompanyProfilePhone>>,
 	pub emails: Option<Vec<CompanyProfileEmail>>,
-	pub founded: Option<CompanyProfileFounding>,
+	pub founded: Option<i32>,
 	pub employees: Option<CompanyProfileEmployees>,
 	pub registrations: Option<Vec<CompanyProfileRegistration>>,
 	/// Attribution for projected enrichment fields only, not the entire legal profile.
@@ -2550,7 +2587,7 @@ pub struct CompanyProfile {
 	pub socials: Option<Vec<String>>,
 	pub phones: Option<Vec<CompanyProfilePhone>>,
 	pub emails: Option<Vec<CompanyProfileEmail>>,
-	pub founded: Option<CompanyProfileFounding>,
+	pub founded: Option<i32>,
 	pub employees: Option<CompanyProfileEmployees>,
 	pub registrations: Option<Vec<CompanyProfileRegistration>>,
 	pub sources: Option<Vec<CompanyProfileSource>>,
@@ -2589,7 +2626,7 @@ pub struct CompanyCandidate {
 	pub socials: Option<Vec<String>>,
 	pub phones: Option<Vec<CompanyProfilePhone>>,
 	pub emails: Option<Vec<CompanyProfileEmail>>,
-	pub founded: Option<CompanyProfileFounding>,
+	pub founded: Option<i32>,
 	pub employees: Option<CompanyProfileEmployees>,
 	pub registrations: Option<Vec<CompanyProfileRegistration>>,
 	pub sources: Option<Vec<CompanyProfileSource>>,
@@ -2621,7 +2658,8 @@ pub struct TimeResolution {
 #[serde(default)]
 #[non_exhaustive]
 pub struct TimeResolutionAlternative {
-	pub at: Option<String>,
+	#[serde(alias = "at")]
+	pub datetime: Option<String>,
 	pub unix: Option<i64>,
 	pub offset: Option<String>,
 }
@@ -2634,7 +2672,7 @@ pub struct TimeZoneEntry {
 	#[serde(deserialize_with = "null_default")]
 	pub countries: Vec<String>,
 	pub area: Option<String>,
-	pub abbreviation: String,
+	pub abbreviation: Option<String>,
 	pub offset: String,
 	pub offset_seconds: i32,
 	pub dst: bool,
@@ -2644,7 +2682,8 @@ pub struct TimeZoneEntry {
 #[serde(default)]
 #[non_exhaustive]
 pub struct TimeTransitionState {
-	pub at: Option<String>,
+	#[serde(alias = "at")]
+	pub datetime: Option<String>,
 	pub offset: Option<String>,
 	pub offset_seconds: Option<i32>,
 	pub abbreviation: Option<String>,
@@ -2654,7 +2693,8 @@ pub struct TimeTransitionState {
 #[serde(default)]
 #[non_exhaustive]
 pub struct TimeTransition {
-	pub at: Option<String>,
+	#[serde(alias = "at")]
+	pub datetime: Option<String>,
 	pub before: Option<TimeTransitionState>,
 	pub after: Option<TimeTransitionState>,
 	pub change_seconds: Option<i32>,
@@ -2740,6 +2780,7 @@ pub struct EmojiBrowse {
 	pub next_offset: Option<u32>,
 	#[serde(default, deserialize_with = "null_default")]
 	pub emojis: Vec<Emoji>,
+	pub next: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -2749,6 +2790,8 @@ pub struct EmojiVariant {
 	pub emoji: String,
 	#[serde(default, deserialize_with = "null_default")]
 	pub tones: Vec<String>,
+	pub unicode: Option<String>,
+	pub hex: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -2779,7 +2822,7 @@ pub struct EmojiPosition { pub start: u32, pub end: u32 }
 #[non_exhaustive]
 pub struct EmojiParseItem {
 	pub emoji: String,
-	pub name: String,
+	pub name: Option<String>,
 	pub category: Option<String>,
 
 	#[serde(default, deserialize_with = "null_default")]
@@ -2859,9 +2902,9 @@ pub struct EmojiArtworkCoverage {
 #[serde(default)]
 #[non_exhaustive]
 pub struct EmojiFlagLicense {
-	pub license: String,
-	pub license_url: String,
-	pub description: String,
+	pub license: Option<String>,
+	pub license_url: Option<String>,
+	pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -3042,6 +3085,7 @@ pub struct CityParent {
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
 	pub grain: Option<String>,
+	pub level: Option<String>,
 }
 
 /// A page from the curated City collection.
@@ -3061,6 +3105,8 @@ pub struct CityList {
 	#[serde(default, deserialize_with = "null_default")]
 	pub cities: Vec<City>,
 	pub next_cursor: Option<String>,
+	pub next: Option<String>,
+	pub level: Option<String>,
 }
 
 /// A page of cities around the supplied coordinate.
@@ -3078,6 +3124,7 @@ pub struct CityNearbyCoords {
 	#[serde(default, deserialize_with = "null_default")]
 	pub nearby: Vec<CityNearest>,
 	pub next_cursor: Option<String>,
+	pub next: Option<String>,
 }
 
 /// Complete City Core facts. Unknown facts remain null; requested detail is optional.
@@ -3104,6 +3151,7 @@ pub area: Option<f64>,
 pub land_area: Option<f64>,
 pub water_area: Option<f64>,
 
+	pub level: Option<String>,
 }
 
 /// Bounded safe identities on HTTP409 ambiguous_city. No Deep fields.
@@ -3117,14 +3165,18 @@ pub struct CityAmbiguityCandidate {
 #[derive(Debug,Clone,Deserialize)]
 #[non_exhaustive]
 pub struct CityRelations {
- pub object:String, pub data:Vec<CityResource>, pub has_more:Option<bool>, pub url:Option<String>, pub next_cursor:Option<String>, pub city_id:String, pub relationship:String, pub coverage:String, pub parent_id:Option<String>,
+ #[serde(default)] pub object:Option<String>, #[serde(default)] pub data:Vec<CityResource>, pub has_more:Option<bool>, pub url:Option<String>, pub next_cursor:Option<String>, pub city_id:String, pub relationship:String, pub coverage:String, pub parent_id:Option<String>,
+	pub next: Option<String>,
+	#[serde(default)] pub cities: Vec<City>,
 }
 
 #[derive(Debug,Clone,Deserialize)]
 #[non_exhaustive]
 pub struct CityDistance {
- pub object:String, pub from:String, pub to:String, pub distance:Option<f64>, pub distance_mi:Option<f64>, pub method:String,
+ pub object:Option<String>, pub from:String, pub to:String, pub distance:Option<f64>, pub distance_mi:Option<f64>, pub method:String,
 }
+
+
 
 #[derive(Debug,Clone,Deserialize)]
 #[non_exhaustive]
@@ -3134,9 +3186,9 @@ pub struct CityMatch { pub r#type:String, #[serde(default)] pub source:String, p
 #[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Currency {
-	pub currency: String,
+	pub currency: Option<String>,
 	pub iso_numeric: Option<i32>,
-	pub name: String,
+	pub name: Option<String>,
 	pub name_plural: Option<String>,
 	pub symbol: Option<String>,
 	pub symbol_native: Option<String>,
@@ -3149,9 +3201,9 @@ impl<'de> Deserialize<'de> for Currency {
   #[derive(Default, Deserialize)]
   #[serde(default)]
   struct Wire {
-	currency: String,
+	currency: Option<String>,
 	iso_numeric: Option<i32>,
-	name: String,
+	name: Option<String>,
 	name_plural: Option<String>,
 	symbol: Option<String>,
 	symbol_native: Option<String>,
@@ -3175,7 +3227,7 @@ pub struct CurrencyRate {
 	pub base: String,
 	pub quote: String,
 	pub rate: f64,
-	pub date: String,
+	pub date: Option<String>,
 	pub amount: Option<f64>,
 	pub converted: Option<f64>,
 	pub source: Option<String>,
@@ -3202,3 +3254,16 @@ pub type DistrictDeep = CountyDeep;
 
 /// Legacy type spelling; use `StateCountyItemDeep`. Model fields follow the selected County contract.
 pub type StateDistrictItemDeep = StateCountyItemDeep;
+
+fn ip_asn<'de,D:serde::Deserializer<'de>>(d:D)->Result<Option<u32>,D::Error>{
+ #[derive(Deserialize)] #[serde(untagged)] enum Asn { Number(u32), Legacy(String) }
+ Option::<Asn>::deserialize(d)?.map(|value|match value {
+ Asn::Number(n)=>Ok(n),
+ Asn::Legacy(s)=>s.strip_prefix("AS").unwrap_or(&s).parse().map_err(serde::de::Error::custom),
+ }).transpose()
+}
+
+fn time_destinations<'de,D:serde::Deserializer<'de>>(d:D)->Result<Option<Vec<TimezoneConversionTarget>>,D::Error>{
+ #[derive(Deserialize)] #[serde(untagged)] enum Destinations { Many(Vec<TimezoneConversionTarget>), One(TimezoneConversionTarget) }
+ Ok(Option::<Destinations>::deserialize(d)?.map(|v|match v {Destinations::Many(m)=>m,Destinations::One(c)=>vec![c]}))
+}

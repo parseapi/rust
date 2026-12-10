@@ -14,6 +14,14 @@ use serde_json::Value;
 "useragent"=>{let v:Useragent=serde_json::from_value(body.clone()).unwrap();vec![("bot",serde_json::to_value(v.bot).unwrap()),("device.type",serde_json::to_value(v.device.as_ref().and_then(|device|device.kind.clone())).unwrap()),("browser.name",serde_json::to_value(v.browser.as_ref().and_then(|browser|browser.name.clone())).unwrap())]},
 "weather"=>{let v:Weather=serde_json::from_value(body.clone()).unwrap();vec![("current.temperature",serde_json::to_value(v.current.temperature).unwrap()),("current.pressure",serde_json::to_value(v.current.pressure).unwrap())]},
 _=>panic!("Unknown fixture")};
- for (path,got) in actual {let mut wanted=body;for key in path.split('.') {wanted=&wanted[key]};if got.is_number() && wanted.is_number() { assert_eq!(got.as_f64(),wanted.as_f64(),"{}:{}",row["id"],path); } else { assert_eq!(&got,wanted,"{}:{}",row["id"],path); }}
+ for (path,got) in actual {let mut wanted=body;for key in path.split('.') {wanted=&wanted[key]};if path=="asn" && wanted.is_string() {let legacy=wanted.as_str().unwrap();assert_eq!(got.as_u64(),legacy.trim_start_matches("AS").parse::<u64>().ok());} else if got.is_number() && wanted.is_number() { assert_eq!(got.as_f64(),wanted.as_f64(),"{}:{}",row["id"],path); } else { assert_eq!(&got,wanted,"{}:{}",row["id"],path); }}
  }
+}
+
+#[test]
+fn useragent24_decodes_client_and_both_architectures() {
+    let result: Useragent = serde_json::from_str(r#"{"useragent":"fixture","client":{"name":"Chrome","type":"browser","version":"131","category":null,"vendor":null,"url":null,"engine":{"name":"Blink","version":"131"},"brands":[]},"device":{"type":"desktop","architecture":"arm64","touchscreen":false},"os":{"name":"Linux","platform":"x64","version":null},"bot":false,"mobile":false,"headless":false}"#).unwrap();
+    assert_eq!(result.client.unwrap().engine.unwrap().version.as_deref(), Some("131"));
+    assert_eq!(result.device.unwrap().architecture.as_deref(), Some("arm64"));
+    assert_eq!(result.os.unwrap().platform.as_deref(), Some("x64"));
 }
