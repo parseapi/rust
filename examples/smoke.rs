@@ -130,7 +130,7 @@ async fn main() {
 	s.ok(
 		"city",
 		parse
-			.city("charlotte", parseapi::CityOptions::default().country("US"))
+			.city("charlotte", parseapi::CityOptions::default().country("US").state("NC"))
 			.await,
 		|r| {
 			if r.name.as_deref() != Some("Charlotte") {
@@ -143,7 +143,7 @@ async fn main() {
 		},
 	);
 	let city_id = match parse
-		.city("charlotte", parseapi::CityOptions::default().country("US"))
+		.city("charlotte", parseapi::CityOptions::default().country("US").state("NC"))
 		.await
 	{
 		Ok(c) => c.city.unwrap_or_default(),
@@ -187,7 +187,7 @@ async fn main() {
 			.postal("28202", parseapi::PostalOptions::default().country("US"))
 			.await,
 		|r| {
-			(r.city.as_deref() == Some("Charlotte"))
+			(r.city_name.as_deref() == Some("Charlotte"))
 				.then_some(None)
 				.unwrap_or(Some("wrong city".into()))
 		},
