@@ -148,11 +148,11 @@ fn city_quality_hierarchy_decodes_old_and_nullable_responses() {
     let city: City = serde_json::from_value(child.clone()).unwrap();
     assert_eq!(city.grain.as_deref(),Some("subdivision"));
     let parent = city.parent.unwrap();
-    assert_eq!(parent.id,"city_parent");assert!(parent.name.is_none());assert_eq!(parent.name_local.as_deref(),Some("堺市"));assert_eq!(parent.kind.as_deref(),Some("city"));
+    assert_eq!(parent.city.as_deref(),Some("city_parent"));assert!(parent.name.is_none());assert_eq!(parent.name_local.as_deref(),Some("堺市"));assert_eq!(parent.kind.as_deref(),Some("city"));
     let search: CitySearch = serde_json::from_value(serde_json::json!({"cities":[child.clone()]})).unwrap();
-    assert_eq!(search.cities[0].parent.as_ref().unwrap().id,"city_parent");
+    assert_eq!(search.cities[0].parent.as_ref().unwrap().city.as_deref(),Some("city_parent"));
     let nearby: CityNearby = serde_json::from_value(serde_json::json!({"nearby":[child]})).unwrap();
-    assert_eq!(nearby.nearby[0].city.parent.as_ref().unwrap().id,"city_parent");
+    assert_eq!(nearby.nearby[0].parent.as_ref().unwrap().city.as_deref(),Some("city_parent"));
     for body in [serde_json::json!({"id":"city_old","name":"Old","country":"AT"}),serde_json::json!({"id":"city_old","name":"Old","country":"AT","grain":null,"parent":null})] { let old: City=serde_json::from_value(body).unwrap();assert!(old.grain.is_none()&&old.parent.is_none()); }
 }
 
@@ -207,12 +207,12 @@ async fn city_canonical_filters_and_classic_defaults() {
  let c=server.client();let page=c.city_list(CityListOptions::default().countries(["JP","AT"]).exclude_countries(["US"]).timezones(["Asia/Tokyo"]).min_elevation(0.0).max_elevation(100.0).min_population(0).sort("-population,name").cursor("old+/=")).await.unwrap();assert!(page.next_cursor.is_some());assert_eq!(page.cities[0].latitude,Some(0.0));assert!(page.cities[0].longitude.is_none() && page.cities[0].name.as_deref() == Some("北九州市"));assert_eq!(page.cities[0].name_local.as_deref(),Some("北九州市"));
  let row=c.city("北九州", CityOptions::default().country("JP")).await.unwrap();assert_eq!(row.name.as_deref(),Some("Fixture city"));assert_eq!(row.country.as_deref(),Some("JP"));c.city_search("Kit", CitySearchOptions::default().countries(["JP"])).await.unwrap();c.city("Wien",None).await.unwrap();c.city_id("city_123456789abc").await.unwrap();c.city_search("Wie",None).await.unwrap();c.city_nearest(0.0,0.0).await.unwrap();c.city_nearby("Wien",None).await.unwrap();
  let calls=server.requests();let query:std::collections::BTreeMap<_,_>=reqwest::Url::parse(&format!("http://test{}",calls[0].target)).unwrap().query_pairs().map(|(k,v)|(k.into_owned(),v.into_owned())).collect();for(key,value)in[("countries","JP,AT"),("exclude_countries","US"),("timezones","Asia/Tokyo"),("min_elevation","0"),("min_population","0"),("max_elevation","100"),("sort","-population,name"),("cursor","old+/=")]{assert_eq!(query[key],value);}
- assert!(!calls[1].target.contains("format="));assert!(!calls[2].target.contains("format=")&&calls[2].target.contains("countries=JP"));for (index,path) in [(3,"/city/Wien"),(4,"/city/id/city_123456789abc"),(5,"/city?q=Wie"),(6,"/city?lat=0&lon=0"),(7,"/city/Wien/nearby")]{assert_eq!(calls[index].target,path);}for call in calls {assert_eq!(call.headers["x-api-version"],"2.4.0");assert_eq!(call.headers["x-api-key"],"test_key_123");}
+ assert!(!calls[1].target.contains("format="));assert!(!calls[2].target.contains("format=")&&calls[2].target.contains("countries=JP"));for (index,path) in [(3,"/city/Wien"),(4,"/city/id/city_123456789abc"),(5,"/city?q=Wie"),(6,"/city?lat=0&lon=0"),(7,"/city/Wien/nearby")]{assert_eq!(calls[index].target,path);}for call in calls {assert_eq!(call.headers["x-api-version"],"2.5.0");assert_eq!(call.headers["x-api-key"],"test_key_123");}
 }
 
 #[tokio::test]
 async fn city_canonical_graph_and_distance_zero_unknown() {
- let server=TestServer::start(vec![(200,r#"{"object":"list","data":[{"id":"city_123456789abc","object":"city","name":null}],"has_more":false,"url":"/city/id/city_123456789abc/children","next_cursor":null,"city_id":"city_123456789abc","relationship":"children","coverage":"partial"}"#),(200,r#"{"object":"list","data":[],"has_more":false,"url":"/city/id/city_123456789abc/ancestors","next_cursor":null,"city_id":"city_123456789abc","relationship":"ancestors","coverage":"partial"}"#),(200,r#"{"object":"list","data":[],"has_more":false,"url":"/city/id/city_123456789abc/siblings","next_cursor":null,"city_id":"city_123456789abc","relationship":"siblings","coverage":"partial","parent_id":null}"#),(200,r#"{"object":"city_distance","from":"city_123456789abc","to":"city_123456789abc","distance":0,"distance_mi":0,"method":"great_circle"}"#),(200,r#"{"from":"city_123456789abc","to":"city_123456789abd","distance":null,"distance_mi":null,"method":"great_circle"}"#)]);let c=server.client();assert_eq!(c.city_children("city_123456789abc",CityRelationsOptions::default().limit(1)).await.unwrap().coverage,"partial");c.city_ancestors("city_123456789abc",None).await.unwrap();assert!(c.city_siblings("city_123456789abc",None).await.unwrap().parent_id.is_none());assert_eq!(c.city_distance("city_123456789abc","city_123456789abc").await.unwrap().distance,Some(0.0));assert!(c.city_distance("city_123456789abc","city_123456789abd").await.unwrap().distance.is_none());let calls=server.requests();assert_eq!(calls[0].target,"/city/id/city_123456789abc/children?limit=1");assert_eq!(calls[1].target,"/city/id/city_123456789abc/ancestors");assert_eq!(calls[2].target,"/city/id/city_123456789abc/siblings");assert_eq!(calls[3].target,"/city/id/city_123456789abc/distance/city_123456789abc");assert_eq!(calls[4].target,"/city/id/city_123456789abc/distance/city_123456789abd");
+ let server=TestServer::start(vec![(200,r#"{"object":"list","data":[{"id":"city_123456789abc","object":"city","name":null}],"has_more":false,"url":"/city/id/city_123456789abc/children","next_cursor":null,"city_id":"city_123456789abc","relationship":"children","coverage":"partial"}"#),(200,r#"{"object":"list","data":[],"has_more":false,"url":"/city/id/city_123456789abc/ancestors","next_cursor":null,"city_id":"city_123456789abc","relationship":"ancestors","coverage":"partial"}"#),(200,r#"{"object":"list","data":[],"has_more":false,"url":"/city/id/city_123456789abc/siblings","next_cursor":null,"city_id":"city_123456789abc","relationship":"siblings","coverage":"partial","parent_id":null}"#),(200,r#"{"object":"city_distance","from":"city_123456789abc","to":"city_123456789abc","distance":0,"distance_mi":0,"method":"great_circle"}"#),(200,r#"{"from":"city_123456789abc","to":"city_123456789abd","distance":null,"distance_mi":null,"method":"great_circle"}"#)]);let c=server.client();assert_eq!(c.city_children("city_123456789abc",CityRelationsOptions::default().limit(1)).await.unwrap().coverage,"partial");c.city_ancestors("city_123456789abc",None).await.unwrap();assert!(c.city_siblings("city_123456789abc",None).await.unwrap().parent.is_none());assert_eq!(c.city_distance("city_123456789abc","city_123456789abc").await.unwrap().distance,Some(0.0));assert!(c.city_distance("city_123456789abc","city_123456789abd").await.unwrap().distance.is_none());let calls=server.requests();assert_eq!(calls[0].target,"/city/id/city_123456789abc/children?limit=1");assert_eq!(calls[1].target,"/city/id/city_123456789abc/ancestors");assert_eq!(calls[2].target,"/city/id/city_123456789abc/siblings");assert_eq!(calls[3].target,"/city/id/city_123456789abc/distance/city_123456789abc");assert_eq!(calls[4].target,"/city/id/city_123456789abc/distance/city_123456789abd");
 }
 
 #[tokio::test]
@@ -234,7 +234,7 @@ async fn city_reviewed_romanization_optin_and_null(){
 #[tokio::test]
 async fn city_classic_explicit_match_adapts_canonical_envelope(){
  let server=TestServer::start(vec![(200,r#"{"object":"list","q":"Viena","data":[{"id":"city_7aj899nvwyku","name":"Vienna","country":"AT"}],"has_more":false,"next_cursor":null}"#)]);
- let page=server.client().city_search("Viena",CitySearchOptions::default().country("AT").match_mode("fuzzy").max_distance(1)).await.unwrap();assert_eq!(page.cities.len(),1);assert_eq!(page.cities[0].id.as_deref(),Some("city_7aj899nvwyku"));assert_eq!(page.q,"Viena");assert!(server.requests()[0].target.starts_with("/city/search?"));
+ let page=server.client().city_search("Viena",CitySearchOptions::default().country("AT").match_mode("fuzzy").max_distance(1)).await.unwrap();assert_eq!(page.cities.len(),1);assert_eq!(page.cities[0].city.as_deref(),Some("city_7aj899nvwyku"));assert_eq!(page.q,"Viena");assert!(server.requests()[0].target.starts_with("/city/search?"));
 }
 
 #[tokio::test]
@@ -246,16 +246,16 @@ async fn selected_city_neighbors_and_default_dictionary() {
 	]);
 	let client = server.client();
 	let Err(Error::Api { matches: Some(choices), .. }) = client.city("Portland", None).await else { panic!("expected choices") };
-	let id = choices[0].id.as_deref().unwrap();
+	let id = choices[0].city.as_deref().unwrap();
 	let options = CityNearbyIdOptions::default().limit(1);
 	let page = client.city_nearby_id(id, options).await.unwrap();
 	assert_eq!(page.next.as_deref(), Some("/city/page"));
-	assert_eq!(page.nearby[0].city.level.as_deref(), Some("municipality"));
+	assert_eq!(page.nearby[0].level.as_deref(), Some("municipality"));
 	client.convert_emoji("👍", "to_shortcodes").await.unwrap();
 	let requests = server.requests();
 	assert_eq!(requests[1].target, "/city/id/city_ybw9xzwp7qrq/nearby?limit=1");
-	assert_eq!(requests[1].headers["x-api-version"], "2.4.0");
-	assert_eq!(requests[2].headers["x-api-version"], "2.4.0");
+	assert_eq!(requests[1].headers["x-api-version"], "2.5.0");
+	assert_eq!(requests[2].headers["x-api-version"], "2.5.0");
 	assert!(requests[2].target.contains("shortcode_source=cldr"));
 }
 
@@ -274,7 +274,7 @@ async fn other_lookup_choices_follow_their_error_code() {
 		assert_eq!(code, actual);
 		let choice = &rows[0];
 		match code {
-			"ambiguous_company" => assert_eq!(choice.id.as_deref(), Some("co_4qjm36kuqrnn")),
+			"ambiguous_company" => assert_eq!(choice.company.as_deref(), Some("co_4qjm36kuqrnn")),
 			"ambiguous_state" => assert_eq!(choice.state.as_deref(), Some("F")),
 			"ambiguous_county" => assert_eq!(choice.county.as_deref(), Some("01129")),
 			"ambiguous_emoji" => assert_eq!(choice.emoji.as_deref(), Some("#️⃣")),
@@ -298,4 +298,14 @@ async fn time_accepts_options_alone() {
 	let requests = server.requests();
 	assert_eq!(requests[0].target, "/time?iata=JFK");
 	assert_eq!(requests[1].target, "/time/zones?country=US");
+}
+
+#[test]
+fn ip_city_key_decodes_in_both_resources() {
+    let ip: Ip = serde_json::from_str(r#"{"city":"city_9zs9vgmwsdqp","city_name":"Amsterdam"}"#).unwrap();
+    let place: City = serde_json::from_str(r#"{"city":"city_9zs9vgmwsdqp","name":"Amsterdam"}"#).unwrap();
+    assert_eq!(ip.city.as_deref(), Some("city_9zs9vgmwsdqp"));
+    assert_eq!(ip.city, place.city);
+    assert_eq!(ip.city_name.as_deref(), Some("Amsterdam"));
+    assert_eq!(ip.city_name, place.name);
 }

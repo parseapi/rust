@@ -292,7 +292,7 @@ async fn sends_key_and_user_agent() {
 	let _ = client.country("US").await;
 	let recorded = server.requests();
 	assert_eq!(recorded[0].headers["x-api-key"], "test_key_123");
-	assert_eq!(recorded[0].headers["x-api-version"], "2.4.0");
+	assert_eq!(recorded[0].headers["x-api-version"], "2.5.0");
 	let ua = &recorded[0].headers["user-agent"];
 	assert_eq!(ua, concat!("parseapi-rust/", env!("CARGO_PKG_VERSION")));
 }
@@ -306,7 +306,7 @@ async fn useragent_keeps_sdk_identity() {
 		server.requests()[0].headers["user-agent"],
 		concat!("parseapi-rust/", env!("CARGO_PKG_VERSION"))
 	);
-	assert_eq!(server.requests()[0].headers["x-api-version"], "2.4.0");
+	assert_eq!(server.requests()[0].headers["x-api-version"], "2.5.0");
 	assert_eq!(server.requests()[0].headers["x-api-key"], "test_key_123");
 }
 
@@ -330,7 +330,7 @@ async fn api_contract_pin_survives_retries_and_self_lookup() {
 	assert_eq!(requests.len(), 2);
 	for request in requests {
 		assert_eq!(request.target, "/ip");
-		assert_eq!(request.headers["x-api-version"], "2.4.0");
+		assert_eq!(request.headers["x-api-version"], "2.5.0");
 		assert!(!request.headers.contains_key("parse-version"));
 		assert_eq!(request.headers["x-api-key"], "test_key_123");
 		assert_eq!(request.headers["user-agent"], concat!("parseapi-rust/", env!("CARGO_PKG_VERSION")));
@@ -355,7 +355,7 @@ async fn api_version_errors_do_not_retry_or_fall_back() {
 			other => panic!("expected API error, got {other}"),
 		}
 		assert_eq!(server.requests().len(), 1);
-		assert_eq!(server.requests()[0].headers["x-api-version"], "2.4.0");
+		assert_eq!(server.requests()[0].headers["x-api-version"], "2.5.0");
 	}
 }
 
@@ -1165,7 +1165,7 @@ async fn stack_preserves_site_inventory_and_request_options() {
   let client = server.client();
   let result = client.stack_with_options("bücher.example", StackOptions::default().deep(true).pretty(true)).await.unwrap();
   assert_eq!(server.requests()[0].target, "/stack/b%C3%BCcher.example?pretty=true");
-  assert_eq!(server.requests()[0].headers.get("x-api-version").unwrap(), "2.4.0");
+  assert_eq!(server.requests()[0].headers.get("x-api-version").unwrap(), "2.5.0");
   if i == 0 || i == 3 { assert!(result.cms.is_none() && result.servers.is_none());  }
   else if i != 2 { assert!(result.cms.as_ref().unwrap().is_empty() && result.servers.as_ref().unwrap().is_empty()); }
   for group in [&result.ecommerce, &result.analytics, &result.chat, &result.payments, &result.hosting] {
@@ -1303,7 +1303,7 @@ async fn emoji_catalog_and_private_text_body() {
 	assert_eq!(calls[4].method, "GET");
 	assert_eq!(calls[4].target, "/emoji/parse?lang=fr&text=x+%F0%9F%91%8D%F0%9F%8F%BF+%F0%9F%91%8D%F0%9F%8F%BF");
 	assert!(calls[4].body.is_empty());
-	assert_eq!(calls[4].headers.get("x-api-version").map(String::as_str),Some("2.4.0"));
+	assert_eq!(calls[4].headers.get("x-api-version").map(String::as_str),Some("2.5.0"));
 }
 
 #[tokio::test]
@@ -1362,7 +1362,7 @@ async fn county_contract_and_published_method_aliases() {
  let old=client.district("75",DistrictOptions::default().country("FR")).await.unwrap();assert_eq!(old.county.as_deref(),Some("75"));
  let requests=server.requests();assert_eq!(requests.len(),3);
  assert_eq!(requests[0].target,"/county/Denver%20County?country=US&state=CO");assert_eq!(requests[1].target,"/state/CO/counties?country=US");assert_eq!(requests[2].target,"/county/75?country=FR");
- assert!(requests.iter().all(|r|r.headers.get("x-api-version").map(String::as_str)==Some("2.4.0")));
+ assert!(requests.iter().all(|r|r.headers.get("x-api-version").map(String::as_str)==Some("2.5.0")));
 }
 
 
@@ -1375,4 +1375,18 @@ async fn emoji_long_text_uses_one_post_and_empty_text_remains_get() {
   if text.is_empty() {assert_eq!(calls[0].method,"GET");assert!(calls[0].target.contains("text="));}
   else {assert_eq!(calls[0].method,"POST");assert_eq!(serde_json::from_str::<serde_json::Value>(&calls[0].body).unwrap(),serde_json::json!({"text":text}));assert!(!calls[0].target.contains("text="));}
  }
+}
+
+
+#[tokio::test]
+async fn task_lookup_and_business_date() {
+    let server = TestServer::start(vec![(200, "{}"), (200, "{}")]);
+    let api = server.client();
+    api.task_lookup("task_1", serde_json::json!({"input":"test"}), "request-123").await.unwrap();
+    api.holiday_business_date("US", "2026-01-15", -2, "0,6", None).await.unwrap();
+    let calls = server.requests();
+    assert_eq!(calls[0].method, "POST");
+    assert_eq!(calls[0].headers["idempotency-key"], "request-123");
+    assert_eq!(calls[0].target, "/agent/task/task_1/lookup");
+    assert!(calls[1].target.contains("business_days=-2"));
 }

@@ -23,7 +23,7 @@ use std::time::Duration;
 
 const DEFAULT_BASE_URL: &str = "https://api.parseapi.com";
 // The response types' wire contract. Changes require a reviewed major SDK release.
-const API_VERSION: &str = "2.4.0";
+const API_VERSION: &str = "2.5.0";
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_RETRIES: u32 = 2;
 const RETRY_STATUS: [u16; 5] = [429, 500, 502, 503, 504];
@@ -1513,7 +1513,8 @@ fn retry_delay(attempt: u32, retry_after: Option<&str>) -> Option<Duration> {
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 #[non_exhaustive]
 pub struct LookupMatch {
-	pub id: Option<String>,
+	pub company: Option<String>,
+	pub city: Option<String>,
 	pub name: Option<String>,
 	pub name_local: Option<String>,
 	pub country: Option<String>,
@@ -1539,16 +1540,22 @@ fn lookup_matches(code: &str, rows: &serde_json::Value) -> Option<Vec<LookupMatc
 	Some(rows.iter().take(limit).filter_map(|row| {
 		let mut choice = serde_json::Map::new();
 		if code == "ambiguous_city" {
-			let id = row.get("id")?.as_str()?;
+			let id = row.get("city").or_else(|| row.get("id"))?.as_str()?;
 			if id.len() != 17 || !id.starts_with("city_") || !id[5..].bytes().all(|b| b"23456789abcdefghjkmnpqrstuvwxyz".contains(&b)) || row.get("object").is_some_and(|v| v.as_str() != Some("city")) { return None; }
 		}
-		for &key in keys {
+		for &field in keys {
+			let key = if code == "ambiguous_company" && field == "id" && row.get("company").is_some() { "company" } else if code == "ambiguous_city" && field == "id" && row.get("city").is_some() { "city" } else { field };
 			let value = row.get(key);
-			if code == "ambiguous_city" && key != "id" && !value.is_some_and(|v| v.is_null() || v.as_str().is_some_and(|s| s.chars().count() <= 255)) { continue; }
+			if code == "ambiguous_city" && field != "id" && !value.is_some_and(|v| v.is_null() || v.as_str().is_some_and(|s| s.chars().count() <= 255)) { continue; }
 			let value = value?;
 			let nullable = code == "ambiguous_city" || (code == "ambiguous_state" && key == "type") || (code == "ambiguous_county" && key == "state");
 			if !(value.is_string() || (nullable && value.is_null())) { return None; }
-			choice.insert(key.into(), value.clone());
+			let canonical = match (code, key) {
+                ("ambiguous_city", "id") => "city",
+                ("ambiguous_company", "id") => "company",
+                _ => key,
+            };
+            choice.insert(canonical.into(), value.clone());
 		}
 		serde_json::from_value(serde_json::Value::Object(choice)).ok()
 	}).collect())
@@ -1620,6 +1627,96 @@ impl Client {
 		Builder::default()
 	}
 
+	/// Calls /continent.
+	pub async fn continents(&self) -> Result<serde_json::Value> {
+		self.get("/continent", vec![], None).await
+	}
+
+	/// Calls /country.
+	pub async fn countries(&self) -> Result<serde_json::Value> {
+		self.get("/country", vec![], None).await
+	}
+
+	/// Calls /account.
+	pub async fn account(&self) -> Result<serde_json::Value> {
+		self.get("/account", vec![], None).await
+	}
+
+	/// Calls /company/domain/{domain}.
+	pub async fn company_domain(&self, domain: &str) -> Result<CompanyProfile> {
+		self.get(&format!("/company/domain/{}", seg(domain)), vec![], None).await
+	}
+
+	/// Calls /company/ticker/{ticker}.
+	pub async fn company_ticker(&self, ticker: &str, exchange: Option<&str>) -> Result<CompanyProfile> {
+		let mut query = vec![];
+		if let Some(value) = exchange { query.push(("exchange", value.to_owned())); }
+		self.get(&format!("/company/ticker/{}", seg(ticker)), query, None).await
+	}
+
+	/// Calls /company/cik/{cik}.
+	pub async fn company_cik(&self, cik: &str) -> Result<CompanyProfile> {
+		self.get(&format!("/company/cik/{}", seg(cik)), vec![], None).await
+	}
+
+	/// Calls /language/detect.
+	pub async fn language_detect(&self, text: &str) -> Result<serde_json::Value> {
+		self.get("/language/detect", vec![("text", text.to_string())], None).await
+	}
+
+	/// Calls /holiday/{country}/calendar.
+	pub async fn holiday_calendar(&self, country: &str, year: i32, region: Option<&str>) -> Result<serde_json::Value> {
+		let mut query = vec![("year", year.to_string())];
+		if let Some(value) = region { query.push(("region", value.to_owned())); }
+		self.get(&format!("/holiday/{}/calendar", seg(country)), query, None).await
+	}
+
+	/// Calls /holiday/{country}/range.
+	pub async fn holiday_range(&self, country: &str, from_date: &str, to_date: &str, region: Option<&str>) -> Result<serde_json::Value> {
+		let mut query = vec![("from", from_date.to_string()), ("to", to_date.to_string())];
+		if let Some(value) = region { query.push(("region", value.to_owned())); }
+		self.get(&format!("/holiday/{}/range", seg(country)), query, None).await
+	}
+
+	/// Calls /holiday/{country}/workdays.
+	pub async fn holiday_workdays(&self, country: &str, from_date: &str, to_date: &str, weekend: &str, region: Option<&str>) -> Result<serde_json::Value> {
+		let mut query = vec![("from", from_date.to_string()), ("to", to_date.to_string()), ("weekend", weekend.to_string())];
+		if let Some(value) = region { query.push(("region", value.to_owned())); }
+		self.get(&format!("/holiday/{}/workdays", seg(country)), query, None).await
+	}
+
+	/// Calls /holiday/{country}/business-date.
+	pub async fn holiday_business_date(&self, country: &str, start_date: &str, business_days: i32, weekend: &str, region: Option<&str>) -> Result<serde_json::Value> {
+		let mut query = vec![("start_date", start_date.to_string()), ("business_days", business_days.to_string()), ("weekend", weekend.to_string())];
+		if let Some(value) = region { query.push(("region", value.to_owned())); }
+		self.get(&format!("/holiday/{}/business-date", seg(country)), query, None).await
+	}
+
+	/// Calls /agent/preflight.
+	pub async fn preflight(&self, input: serde_json::Value) -> Result<serde_json::Value> {
+		self.post("/agent/preflight", input).await
+	}
+
+	/// Calls /agent/task.
+	pub async fn task_create(&self, input: serde_json::Value, request_id: &str) -> Result<serde_json::Value> {
+		self.send_request("/agent/task", vec![], None, Some(input), Some(request_id)).await
+	}
+
+	/// Calls /agent/task/{id}.
+	pub async fn task_get(&self, id: &str) -> Result<serde_json::Value> {
+		self.get(&format!("/agent/task/{}", seg(id)), vec![], None).await
+	}
+
+	/// Calls /agent/task/{id}/cancel.
+	pub async fn task_cancel(&self, id: &str) -> Result<serde_json::Value> {
+		self.post(&format!("/agent/task/{}/cancel", seg(id)), serde_json::json!({})).await
+	}
+
+	/// Calls /agent/task/{id}/lookup.
+	pub async fn task_lookup(&self, id: &str, input: serde_json::Value, request_id: &str) -> Result<serde_json::Value> {
+		self.send_request(&format!("/agent/task/{}/lookup", seg(id)), vec![], None, Some(input), Some(request_id)).await
+	}
+
 	async fn get<T: DeserializeOwned>(
 		&self,
 		path: &str,
@@ -1633,15 +1730,19 @@ impl Client {
 		self.request(path, Query::new(), None, Some(body)).await
 	}
 
-	async fn request<T: DeserializeOwned>(&self, path: &str, mut query: Query, ua: Option<&str>, mut body: Option<serde_json::Value>) -> Result<T> {
-		let retries = if !self.retries_explicit && metered_request(path, &query) {
+	async fn request<T: DeserializeOwned>(&self, path: &str, query: Query, ua: Option<&str>, body: Option<serde_json::Value>) -> Result<T> {
+		self.send_request(path, query, ua, body, None).await
+	}
+
+	async fn send_request<T: DeserializeOwned>(&self, path: &str, mut query: Query, ua: Option<&str>, mut body: Option<serde_json::Value>, request_id: Option<&str>) -> Result<T> {
+		let retries = if path.starts_with("/agent/task") || (!self.retries_explicit && metered_request(path, &query)) {
 			0
 		} else {
 			self.retries
 		};
 		query.retain(|(key, _)| !matches!(*key, "deep" | "details" | "page"));
 		let url = format!("{}{}", self.base_url, path);
-		if body.is_none() && matches!(path, "/email/verify" | "/emoji/parse" | "/emoji/convert" | "/useragent") {
+		if body.is_none() && matches!(path, "/language/detect" | "/email/verify" | "/emoji/parse" | "/emoji/convert" | "/useragent") {
 			let field = match path { "/email/verify" => "email", "/useragent" => "ua", _ => "text" };
 			if let Ok(mut candidate) = reqwest::Url::parse(&url) {
 				candidate.query_pairs_mut().extend_pairs(query.iter().map(|(key, value)| (*key, value.as_str())));
@@ -1665,6 +1766,7 @@ impl Client {
 				.header("X-API-Version", API_VERSION)
 				.header(reqwest::header::USER_AGENT, ua.unwrap_or(USER_AGENT))
 				.timeout(self.timeout_for(path));
+			if let Some(key) = request_id { request = request.header("Idempotency-Key", key); }
 			if let Some(body) = &body { request = request.json(body); }
 			if !query.is_empty() {
 				request = request.query(&query);
@@ -2434,7 +2536,11 @@ impl Client {
 	}
 
 	/// Calls `/holiday/{country}/{date}`.
-	pub async fn holiday_date(&self, country: &str, date: &str) -> Result<HolidayDate> {
+	pub async fn holiday_month(&self, country: &str, month: &str) -> Result<HolidayYear> {
+        self.get(&format!("/holiday/{}/{}", seg(country), seg(month)), Query::new(), None).await
+    }
+
+    pub async fn holiday_date(&self, country: &str, date: &str) -> Result<HolidayDate> {
 		self.get(
 			&format!("/holiday/{}/{}", seg(country), seg(date)),
 			Query::new(),

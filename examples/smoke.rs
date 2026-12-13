@@ -136,7 +136,7 @@ async fn main() {
 			if r.name.as_deref() != Some("Charlotte") {
 				return Some("wrong city".into());
 			}
-			if !r.id.as_deref().is_some_and(|id| id.starts_with("city_")) {
+			if !r.city.as_deref().is_some_and(|id| id.starts_with("city_")) {
 				return Some("missing id".into());
 			}
 			None
@@ -146,12 +146,12 @@ async fn main() {
 		.city("charlotte", parseapi::CityOptions::default().country("US"))
 		.await
 	{
-		Ok(c) => c.id.unwrap_or_default(),
+		Ok(c) => c.city.unwrap_or_default(),
 		Err(_) => String::new(),
 	};
 	if !city_id.is_empty() {
 		s.ok("city_id", parse.city_id(&city_id).await, |r| {
-			(r.id.as_deref() == Some(city_id.as_str()) && r.name.as_deref() == Some("Charlotte"))
+			(r.city.as_deref() == Some(city_id.as_str()) && r.name.as_deref() == Some("Charlotte"))
 				.then_some(None)
 				.unwrap_or(Some("id mismatch".into()))
 		});

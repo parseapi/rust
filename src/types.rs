@@ -46,6 +46,8 @@ pub struct IpDeep {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Ip {
+	pub map: Option<String>,
+	pub city_name: Option<String>,
 	pub state_name: Option<String>,
 	pub postal: Option<String>,
 	pub latitude: Option<f64>,
@@ -129,7 +131,8 @@ pub struct ContinentCountries {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 #[non_exhaustive]
-pub struct CountryCapital { pub name:Option<String>, pub latitude:Option<f64>, pub longitude:Option<f64> }
+pub struct CountryCapital {
+	pub city: Option<String>, pub name:Option<String>, pub latitude:Option<f64>, pub longitude:Option<f64> }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -326,6 +329,7 @@ pub struct CountryStates {
 #[serde(default)]
 #[non_exhaustive]
 pub struct StateCapital {
+	pub city: Option<String>,
 	pub name: Option<String>,
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
@@ -447,7 +451,7 @@ pub struct County {
 	pub area: Option<f64>,
 	pub land_area: Option<f64>,
 	pub water_area: Option<f64>,
-	pub seat: Option<String>,
+	pub seat: Option<CountySeat>,
 	pub property_tax: Option<PropertyTax>,
 }
 
@@ -455,6 +459,9 @@ pub struct County {
 #[serde(default)]
 #[non_exhaustive]
 pub struct City {
+	pub map: Option<String>,
+	#[serde(alias = "id")]
+	pub city: Option<String>,
 	pub name_romanized: Option<String>,
 	pub romanization_language: Option<String>,
 	pub r#match: Option<CityMatch>,
@@ -474,7 +481,6 @@ pub struct City {
 	pub longitude: Option<f64>,
 	pub timezone: Option<String>,
 	/// Minted parse id (`city_` + 12 chars). Stable pin via `/city/id/{id}`.
-	pub id: Option<String>,
 
 	/// Present when hierarchy is requested; missing and null remain unknown.
 	pub grain: Option<String>,
@@ -499,7 +505,7 @@ pub struct City {
 #[non_exhaustive]
 pub struct CityNearest {
 	#[serde(flatten)]
-	pub city: City,
+	place: City,
 	pub distance: f64,
 	pub distance_mi: f64,
 }
@@ -525,6 +531,7 @@ pub struct CitySearch {
 #[serde(default)]
 #[non_exhaustive]
 pub struct CityNearby {
+	pub city_name: Option<String>,
 	pub city: Option<String>,
 	pub state: Option<String>,
 	pub country: Option<String>,
@@ -555,7 +562,8 @@ pub struct PostalMetro {
 #[serde(default)]
 #[non_exhaustive]
 pub struct PostalLocality {
-	pub city: String,
+	pub city: Option<String>,
+	pub city_name: Option<String>,
 	pub state: String,
 	pub state_name: String,
 }
@@ -564,9 +572,12 @@ pub struct PostalLocality {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Postal {
+	pub map: Option<String>,
 	pub postal: String,
 	pub city: Option<String>,
-	pub city_local: Option<String>,
+	pub city_name: Option<String>,
+	#[serde(alias = "city_local")]
+	pub city_name_local: Option<String>,
 	/// None is unknown. An empty list has no eligible choices. One choice does not imply city.
 	pub localities: Option<Vec<PostalLocality>>,
 	#[serde(alias = "district")]
@@ -605,8 +616,10 @@ pub struct Postal {
 #[serde(default)]
 #[non_exhaustive]
 pub struct PostalNearbyItem {
+	pub map: Option<String>,
 	pub postal: String,
 	pub city: Option<String>,
+	pub city_name: Option<String>,
 	pub state: Option<String>,
 	pub country: String,
 	pub distance: f64,
@@ -633,6 +646,7 @@ pub struct PostalNearby {
 pub struct PostalDistanceEnd {
 	pub postal: String,
 	pub city: Option<String>,
+	pub city_name: Option<String>,
 	pub metros: Option<Vec<PostalMetro>>,
 }
 
@@ -763,6 +777,7 @@ pub struct Phone {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Carrier {
+	pub city_name: Option<String>,
 	pub phone: Option<String>,
 	pub valid: bool,
 	pub country: Option<String>,
@@ -964,6 +979,7 @@ pub struct Mx {
 #[serde(default)]
 #[non_exhaustive]
 pub struct UseragentClient {
+	pub icon: Option<String>,
 	pub name: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
@@ -979,6 +995,8 @@ pub struct UseragentClient {
 #[serde(default)]
 #[non_exhaustive]
 pub struct UseragentDeviceDeep {
+	pub brand_icon: Option<String>,
+	pub icon: Option<String>,
 	pub architecture: Option<String>,
 	#[serde(rename = "type")]
 	pub kind: Option<String>,
@@ -992,6 +1010,7 @@ pub struct UseragentDeviceDeep {
 #[serde(default)]
 #[non_exhaustive]
 pub struct UseragentOsDeep {
+	pub icon: Option<String>,
 	pub name: Option<String>,
 	pub version: Option<String>,
 	pub platform: Option<String>,
@@ -1021,6 +1040,7 @@ pub struct UseragentBrowserDeep {
 #[serde(default)]
 #[non_exhaustive]
 pub struct UseragentEngineDeep {
+	pub icon: Option<String>,
 	pub name: Option<String>,
 	pub version: Option<String>,
 }
@@ -1257,7 +1277,8 @@ pub struct PointElectoral {
 #[serde(default)]
 #[non_exhaustive]
 pub struct PointDeep {
-	pub city: Option<PointCity>,
+	#[serde(alias = "city")]
+	pub nearest: Option<PointCity>,
 	pub elevation: Option<f64>,
 	/// None for unsupported points and older responses.
 	pub electoral: Option<PointElectoral>,
@@ -1269,6 +1290,8 @@ pub struct PointDeep {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Point {
+	#[serde(alias = "city")]
+	pub nearest: Option<PointCity>,
 	pub latitude: f64,
 	pub longitude: f64,
 	pub country: Option<String>,
@@ -1281,7 +1304,6 @@ pub struct Point {
 	pub county_name: Option<String>,
 
 	pub timezone: Option<String>,
-	pub city: Option<PointCity>,
 	pub elevation: Option<f64>,
 	pub electoral: Option<PointElectoral>,
 	pub elevation_ft: Option<f64>,
@@ -1564,6 +1586,7 @@ pub struct WeatherHistory {
 #[serde(default)]
 #[non_exhaustive]
 pub struct Address {
+	pub city_name: Option<String>,
 	pub address: Option<String>,
 	pub valid: bool,
 	pub registered: Option<bool>,
@@ -1589,6 +1612,7 @@ pub struct Address {
 #[serde(default)]
 #[non_exhaustive]
 pub struct AddressSuggestion {
+	pub city_name: Option<String>,
 	pub address: String,
 	pub number: Option<String>,
 	pub street: Option<String>,
@@ -1604,6 +1628,7 @@ pub struct AddressSuggestion {
 #[serde(default)]
 #[non_exhaustive]
 pub struct AddressSearch {
+	pub city_name: Option<String>,
 	pub q: String,
 	pub postal: Option<String>,
 	pub city: Option<String>,
@@ -2000,7 +2025,7 @@ pub struct CountyDeep {
 	pub land_area: Option<f64>,
 	/// Water area in km2. None when the source publishes total only.
 	pub water_area: Option<f64>,
-	pub seat: Option<String>,
+	pub seat: Option<CountySeat>,
 	/// Median annual property tax payable on owner-occupied homes in this statistical area. Null when unsupported, missing or censored.
 	pub property_tax: Option<PropertyTax>,
 }
@@ -2230,6 +2255,8 @@ pub struct WeatherCurrentDeep {
 #[serde(default)]
 #[non_exhaustive]
 pub struct PointCity {
+	#[serde(alias = "id")]
+	pub city: Option<String>,
 	#[serde(rename = "type")]
 	pub city_type: Option<String>,
 	pub name: Option<String>,
@@ -2241,7 +2268,6 @@ pub struct PointCity {
 	pub latitude: Option<f64>,
 	pub longitude: Option<f64>,
 	/// Minted parse id (`city_` + 12 chars). Stable pin via `/city/id/{id}`.
-	pub id: Option<String>,
 	pub distance: Option<f64>,
 	pub distance_mi: Option<f64>,
 }
@@ -2327,6 +2353,7 @@ pub struct PropertyTax {
 #[serde(default)]
 #[non_exhaustive]
 pub struct CompanyProfileAddress {
+	pub city_name: Option<String>,
 	pub r#type: String,
 	pub street: Option<String>,
 	pub city: Option<String>,
@@ -2561,7 +2588,8 @@ pub struct CompanyMatch {
 #[serde(default)]
 #[non_exhaustive]
 pub struct CompanyProfile {
-	pub id: String,
+	#[serde(alias = "id")]
+	pub company: Option<String>,
 	pub name: String,
 	pub country: Option<String>,
 	pub website: Option<String>,
@@ -2581,7 +2609,7 @@ pub struct CompanyProfile {
 	pub incorporated: Option<String>,
 	pub addresses: Option<Vec<CompanyProfileAddress>>,
 	pub industries: Option<Vec<CompanyProfileIndustry>>,
-	pub parent: Option<String>,
+	pub parent: Option<CompanyReference>,
 	pub description: Option<String>,
 	pub logo: Option<String>,
 	pub socials: Option<Vec<String>>,
@@ -2598,7 +2626,8 @@ pub struct CompanyProfile {
 #[serde(default)]
 #[non_exhaustive]
 pub struct CompanyCandidate {
-	pub id: String,
+	#[serde(alias = "id")]
+	pub company: Option<String>,
 	pub name: String,
 	pub country: Option<String>,
 	pub website: Option<String>,
@@ -2620,7 +2649,7 @@ pub struct CompanyCandidate {
 	pub incorporated: Option<String>,
 	pub addresses: Option<Vec<CompanyProfileAddress>>,
 	pub industries: Option<Vec<CompanyProfileIndustry>>,
-	pub parent: Option<String>,
+	pub parent: Option<CompanyReference>,
 	pub description: Option<String>,
 	pub logo: Option<String>,
 	pub socials: Option<Vec<String>>,
@@ -2718,7 +2747,8 @@ pub struct TimeLocationInput {
 #[serde(default)]
 #[non_exhaustive]
 pub struct TimeLocationCandidate {
-	pub id: Option<String>,
+	#[serde(alias = "id")]
+	pub city: Option<String>,
 	pub name: Option<String>,
 	pub country: Option<String>,
 	pub state: Option<String>,
@@ -2730,7 +2760,8 @@ pub struct TimeLocationCandidate {
 #[serde(default)]
 #[non_exhaustive]
 pub struct TimeLocation {
-	pub id: Option<String>,
+	#[serde(alias = "id")]
+	pub city: Option<String>,
 	pub name: Option<String>,
 	pub country: Option<String>,
 	pub state: Option<String>,
@@ -3077,7 +3108,8 @@ pub struct EmojiShortcodeSourceMetadata {
 #[serde(default)]
 #[non_exhaustive]
 pub struct CityParent {
-	pub id: String,
+	#[serde(alias = "id")]
+	pub city: Option<String>,
 	pub name: Option<String>,
 	pub name_local: Option<String>,
 	pub country: String,
@@ -3131,10 +3163,12 @@ pub struct CityNearbyCoords {
 #[derive(Debug,Clone,Deserialize)]
 #[non_exhaustive]
 pub struct CityResource {
+	#[serde(alias = "id")]
+	pub city: Option<String>,
 	pub name_romanized: Option<String>,
 	pub romanization_language: Option<String>,
  pub r#match: Option<CityMatch>,
- pub id:String, pub object:String, pub name:Option<String>, pub name_local:Option<String>, pub country:Option<String>, pub country_name:Option<String>, pub state:Option<String>, pub state_name:Option<String>, #[serde(alias = "district")]
+ pub object:String, pub name:Option<String>, pub name_local:Option<String>, pub country:Option<String>, pub country_name:Option<String>, pub state:Option<String>, pub state_name:Option<String>, #[serde(alias = "district")]
 	pub county:Option<String>, #[serde(alias = "district_name")]
 	pub county_name:Option<String>,
  #[serde(rename="type")] pub kind:Option<String>,
@@ -3165,7 +3199,11 @@ pub struct CityAmbiguityCandidate {
 #[derive(Debug,Clone,Deserialize)]
 #[non_exhaustive]
 pub struct CityRelations {
- #[serde(default)] pub object:Option<String>, #[serde(default)] pub data:Vec<CityResource>, pub has_more:Option<bool>, pub url:Option<String>, pub next_cursor:Option<String>, pub city_id:String, pub relationship:String, pub coverage:String, pub parent_id:Option<String>,
+	#[serde(alias = "parent_id")]
+	pub parent: Option<CityReference>,
+	#[serde(alias = "city_id")]
+	pub city: Option<String>,
+ #[serde(default)] pub object:Option<String>, #[serde(default)] pub data:Vec<CityResource>, pub has_more:Option<bool>, pub url:Option<String>, pub next_cursor:Option<String>, pub relationship:String, pub coverage:String,
 	pub next: Option<String>,
 	#[serde(default)] pub cities: Vec<City>,
 }
@@ -3266,4 +3304,47 @@ fn ip_asn<'de,D:serde::Deserializer<'de>>(d:D)->Result<Option<u32>,D::Error>{
 fn time_destinations<'de,D:serde::Deserializer<'de>>(d:D)->Result<Option<Vec<TimezoneConversionTarget>>,D::Error>{
  #[derive(Deserialize)] #[serde(untagged)] enum Destinations { Many(Vec<TimezoneConversionTarget>), One(TimezoneConversionTarget) }
  Ok(Option::<Destinations>::deserialize(d)?.map(|v|match v {Destinations::Many(m)=>m,Destinations::One(c)=>vec![c]}))
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "CityReferenceWire")]
+pub struct CityReference { pub city: String }
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CityReferenceWire { Key(String), Record { city: String } }
+impl From<CityReferenceWire> for CityReference {
+    fn from(value: CityReferenceWire) -> Self {
+        match value {
+            CityReferenceWire::Key(city) | CityReferenceWire::Record { city } => Self { city },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "CompanyWire")]
+pub struct CompanyReference { pub company: String }
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CompanyWire { Key(String), Record { company: String } }
+impl From<CompanyWire> for CompanyReference {
+ fn from(wire: CompanyWire) -> Self {
+  match wire { CompanyWire::Key(company) | CompanyWire::Record { company } => Self { company } }
+ }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(from = "SeatWire")]
+pub struct CountySeat { pub city: Option<String>, pub name: String }
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SeatWire { Label(String), Record { city: Option<String>, name: String } }
+impl From<SeatWire> for CountySeat {
+ fn from(wire: SeatWire) -> Self {
+  match wire { SeatWire::Label(name) => Self { city: None, name }, SeatWire::Record { city, name } => Self { city, name } }
+ }
+}
+
+impl std::ops::Deref for CityNearest {
+    type Target = City;
+    fn deref(&self) -> &City { &self.place }
 }

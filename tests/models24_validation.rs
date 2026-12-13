@@ -29,7 +29,7 @@ fn response_models_24() {
                 serde_json::from_value::<CitySearch>(data).map(|m| json!({"next":m.next}))
             }
             "CityNearest" => {
-                serde_json::from_value::<CityNearest>(data).map(|m| json!({"level":m.city.level}))
+                serde_json::from_value::<CityNearest>(data).map(|m| json!({"level":m.level}))
             }
             "CityList" => serde_json::from_value::<CityList>(data).map(|m| json!({"next":m.next})),
             "CityNearbyCoords" => {

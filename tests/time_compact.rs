@@ -10,7 +10,7 @@ fn approved_compact_places_and_unresolved_choices_decode() {
   if let Some(place) = body.get("location") {
    let actual = decoded.location.unwrap();
    assert_eq!(actual.name.as_deref(), place["name"].as_str(), "{}", row["id"]);
-   assert_eq!(actual.id.as_deref(), place["id"].as_str());
+   assert_eq!(actual.city.as_deref(), place["id"].as_str());
    assert_eq!(actual.country.as_deref(), place["country"].as_str());
    assert_eq!(actual.state.as_deref(), place["state"].as_str());
    assert_eq!(actual.latitude, place["latitude"].as_f64());

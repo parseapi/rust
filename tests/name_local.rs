@@ -14,6 +14,6 @@ fn name_local_decodes_for_every_named_response() {
   check!(Language);
   check!(Holiday);
   check!(PointCity);
-  assert_eq!(serde_json::from_str::<CityNearest>(body).unwrap().city.name_local.as_deref(), expected);
+  assert_eq!(serde_json::from_str::<CityNearest>(body).unwrap().name_local.as_deref(), expected);
  }
 }

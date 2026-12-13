@@ -7,7 +7,7 @@ fn core_references_decode_without_changing_deep_records(){
  let l:Language=from_value(f["language"].clone()).unwrap();assert_eq!(l.iso3.as_deref(),Some("eng"));assert_eq!(l.countries.as_ref().unwrap().len(),2);
  let u:Currency=from_value(f["currency"].clone()).unwrap();assert_eq!(u.countries.unwrap(),vec!["US"]);
  let p:Postal=from_value(f["postal"].clone()).unwrap();assert_eq!(p.clone().currency.as_deref(),Some("USD"));assert_eq!(p.postal,"00501");
- let point:Point=from_value(f["point"].clone()).unwrap();assert_eq!(point.clone().city.unwrap().id.as_deref(),Some("city_7aj899nvwyku"));
+ let point:Point=from_value(f["point"].clone()).unwrap();assert_eq!(point.clone().nearest.unwrap().city.as_deref(),Some("city_7aj899nvwyku"));
  assert_eq!(p.country,"US");assert_eq!(p.clone().neighbors.as_ref().unwrap(),&vec!["00544"]);assert!(p.currency.is_some());
  let n:Industry=from_value(f["industry"].clone()).unwrap();assert_eq!(n.clone().children.unwrap()[0].naics,"111");
  let search:NaicsSearch=from_value(f["industry_search"].clone()).unwrap();assert_eq!(search.results[0].naics,"722515");assert_eq!(search.results[0].r#match.as_ref().unwrap().text,"Coffee shops, on premise brewing");
@@ -21,6 +21,6 @@ fn older_missing_unknown_and_empty_references_stay_decodable(){
  let l:Language=from_value(json!({"countries":[]})).unwrap();assert_eq!(l.countries,Some(vec![]));
  let e:Emoji=from_value(json!({})).unwrap();assert!(e.base.is_none());
  let p:PostalDeep=from_value(json!({})).unwrap();assert!(p.neighbors.is_none());let p:PostalDeep=from_value(json!({"neighbors":null})).unwrap();assert!(p.neighbors.is_none());let p:PostalDeep=from_value(json!({"neighbors":[]})).unwrap();assert_eq!(p.neighbors,Some(vec![]));
- let point:Point=from_value(json!({"city_id":"unpublished-alias"})).unwrap();assert!(point.city.is_none());
+ let point:Point=from_value(json!({"city_id":"unpublished-alias"})).unwrap();assert!(point.nearest.is_none());
  let co:CompanyProfile=from_value(json!({})).unwrap();assert!(co.legal_name.is_none());
 }
