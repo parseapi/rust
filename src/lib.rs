@@ -1581,7 +1581,7 @@ fn build_error(status: u16, body: &str, retry_after: Option<String>) -> Error {
 
 fn metered_request(path: &str, query: &Query) -> bool {
  if path == "/email/verify" { return true; }
-	if ["carrier", "caller", "hlr", "litigator", "reassigned"]
+	if ["carrier", "caller", "hlr"]
 		.iter()
 		.any(|product| path.starts_with(&format!("/{product}/")))
 	{
