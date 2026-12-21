@@ -1,7 +1,6 @@
 use serde_json::Value;
 
-// Exact published 0.3.2 model declarations and serde attributes. Provenance is
-// retained in notes/reviews/legacy-timezone-unknown-sdk-2026-10-30/sdk/legacy-timezone-published.json.
+// Model declarations and serde attributes from the published 0.3.2 crate.
 #[allow(dead_code)]
 mod released_0_3_2 {
 	include!("fixtures/legacy_timezone_0_3_2.rs");
