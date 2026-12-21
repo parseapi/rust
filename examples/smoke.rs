@@ -223,7 +223,7 @@ async fn main() {
 				.unwrap_or(Some(format!("distance {}", r.distance)))
 		},
 	);
-	s.ok("email", parse.email("hello@gmail.com", None).await, |r| {
+	s.ok("email", parse.email("hello@parseapi.com", None).await, |r| {
 		r.valid.then_some(None).unwrap_or(Some("not valid".into()))
 	});
 
@@ -234,8 +234,8 @@ async fn main() {
 
 
 
-	s.ok("phone", parse.phone("+14155552671", None).await, |r| {
-		(r.phone.as_deref() == Some("+14155552671"))
+	s.ok("phone", parse.phone("+12025550123", None).await, |r| {
+		(r.phone.as_deref() == Some("+12025550123"))
 			.then_some(None)
 			.unwrap_or(Some("wrong phone".into()))
 	});
@@ -293,8 +293,8 @@ async fn main() {
 			.then_some(None)
 			.unwrap_or(Some("wrong language".into()))
 	});
-	s.ok("name", parse.name("BILLY O'SHALL").await, |r| {
-		(r.name == "Billy O'Shall" && r.valid)
+	s.ok("name", parse.name("ALEX MORGAN").await, |r| {
+		(r.name == "Alex Morgan" && r.valid)
 			.then_some(None)
 			.unwrap_or(Some("wrong name".into()))
 	});

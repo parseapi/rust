@@ -82,7 +82,7 @@ Choose the operation and pass what you have. Related operations are separate dir
 let country = parse.country("US").await?;
 let states = parse.country_states("US").await?;
 let postal = parse.postal("28202", parseapi::PostalOptions::default().country("US")).await?;
-let phone = parse.phone("+14155552671", None).await?;
+let phone = parse.phone("+12025550123", None).await?;
 ```
 
 `None` uses the defaults. Every operation with optional query inputs has its own options type. Start with `default()` and use its setters. Options and response structs are non-exhaustive so fields can be added without changing existing calls. Methods with no optional inputs keep their short signatures. Future options for those methods require an additive operation or builder, preserving the original method and argument count.
@@ -97,9 +97,9 @@ parse.asn("AS13335").await?;
 parse.name("Andrea").await?;
 parse.name_with_options("Andrea", NameOptions::default().country("IT")).await?;
 parse.name_with_options("Robert James Smith", NameOptions::default().name_locale("en")).await?;
-parse.carrier("+14155552671", None).await?;
-parse.caller("+18004633339", None).await?;
-parse.hlr("+447712345678", None).await?;
+parse.carrier("+12025550123", None).await?;
+parse.caller("+12025550123", None).await?;
+parse.hlr("+447700900123", None).await?;
 parse.dns("example.com", None).await?;
 parse.dns("_dmarc.example.com", DnsOptions::default().r#type("TXT")).await?;
 parse.stack("example.com").await?;
